@@ -30,7 +30,7 @@
                 <input class="h-12 px-4 bg-[var(--gray)] rounded-full text-sm border border-transparent outline-0 transition duration-200 hover:border-black focus:border-black" type="email" id="email" name="email" placeholder="pisal@gmail.com">
             </div>
             <div class="w-full flex flex-col justify-center gap-1.5">
-                <label class="cursor-pointer text-sm text-black" for="password">Create password <span class="text-red-500">*</span></label>
+                <label class="cursor-pointer text-sm text-black" for="password">Password <span class="text-red-500">*</span></label>
                 <input class="h-12 px-4 bg-[var(--gray)] rounded-full text-sm border border-transparent outline-0 transition duration-200 hover:border-black focus:border-black" type="password" id="password" name="password" placeholder="Create password">
             </div>
             <div class="w-full flex flex-col justify-center gap-1.5 mt-5">

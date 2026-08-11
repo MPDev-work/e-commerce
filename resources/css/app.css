@@ -19,3 +19,7 @@
 :root {
     --gray: #f2f2f6;
 }
+html,
+body {
+    scrollbar-width: thin;
+}

@@ -9,8 +9,8 @@
     <title>Document</title>
 </head>
 
-<body>
-    <nav class="fixed inset-x-0 h-12 flex justify-between items-center px-5 bg-white">
+<body class="w-screen overflow-x-hidden">
+    <nav class="fixed top-0 inset-x-0 h-12 flex justify-between items-center px-5 bg-white">
         <h1 class="absolute left-1/2 -translate-x-1/2 text-4xl font-semibold text-black uppercase tracking-tighter">Weyoung</h1>
         <ul class="flex items-center gap-7">
             <li><a class="text-sm text-gray-700 transition duration-200 hover:text-black" href="#">Home</a></li>
@@ -39,6 +39,17 @@
                 </a></li>
         </ul>
     </nav>
+    <section class="w-screen h-[520px] flex justify-center items-center overflow-hidden mt-12">
+        <img class="w-full h-full object-cover" src="{{ asset('storage/banner/weyoungbanner.jpg') }}">
+    </section>
+    <section class="h-[calc(650px-520px)] w-screen flex items-center"></section>
+    <!-- new arrivals -->
+    <section class="w-screnn flex flex-col items-center">
+        <div class="w-full flex justify-between items-center px-2.5">
+            <h1 class="text-3xl font-semibold text-black">😍 New Arrivals 🎉</h1>
+            <a class="text-base font-medium underline" href="#">See more</a>
+        </div>
+    </section>
 </body>
 
 </html>
