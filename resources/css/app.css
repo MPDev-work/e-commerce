@@ -4,3 +4,18 @@
 @source "../../storage/framework/views/*.php";
 @source "../**/*.blade.php";
 @source "../**/*.js";
+
+@font-face {
+    font-family: "Inter";
+    src: url("/src/fonts/Inter-VariableFont_opsz\,wght.ttf") format("TrueType");
+    font-style: normal;
+    font-display: swap;
+}
+
+* {
+    font-family: "Inter", sans-serif;
+}
+
+:root {
+    --gray: #f2f2f6;
+}
