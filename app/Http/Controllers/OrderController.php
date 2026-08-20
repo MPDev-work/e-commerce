@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Services\TelegramService;
 
 class OrderController extends Controller
 {
@@ -27,24 +28,20 @@ class OrderController extends Controller
     }
 
     // Checkout: convert cart into an order
-    public function store(Request $request)
+    public function store(Request $request, TelegramService $telegram)
     {
         $validated = $request->validate([
             'address_id' => 'required|exists:addresses,id',
         ]);
 
         $user = $request->user();
-
-        // Confirm the address belongs to this user
         $address = $user->addresses()->findOrFail($validated['address_id']);
-
         $cart = $user->cart()->with('items.product')->first();
 
         if (!$cart || $cart->items->isEmpty()) {
             return response()->json(['message' => 'Your cart is empty'], 422);
         }
 
-        // Re-check stock for every item before committing anything
         foreach ($cart->items as $item) {
             if ($item->product->stock < $item->quantity) {
                 return response()->json([
@@ -53,8 +50,7 @@ class OrderController extends Controller
             }
         }
 
-        // Wrap in a transaction — either everything succeeds, or nothing does
-        $order = DB::transaction(function () use ($cart, $user, $address) {
+        $result = DB::transaction(function () use ($cart, $user, $address) {
             $total = $cart->items->sum(fn($item) => $item->product->price * $item->quantity);
 
             $order = $user->orders()->create([
@@ -62,6 +58,8 @@ class OrderController extends Controller
                 'status' => 'pending',
                 'total' => $total,
             ]);
+
+            $lowStockProducts = [];
 
             foreach ($cart->items as $item) {
                 $order->items()->create([
@@ -71,16 +69,75 @@ class OrderController extends Controller
                     'price' => $item->product->price,
                 ]);
 
-                // Decrement stock
                 $item->product->decrement('stock', $item->quantity);
+
+                if ($item->product->fresh()->stock <= 5) {
+                    $lowStockProducts[] = $item->product->fresh();
+                }
             }
 
-            // Clear the cart now that it's been converted
             $cart->items()->delete();
 
-            return $order;
+            return ['order' => $order, 'low_stock' => $lowStockProducts];
         });
 
+        $order = $result['order'];
+        $lowStockProducts = $result['low_stock'];
+
+        $telegram->send(
+            "🛒 <b>New Order #{$order->id}</b>\n" .
+                "Customer: {$user->name}\n" .
+                "Email: {$user->email}\n" .
+                "Phone: {$address->phone}\n" .
+                "Address: {$address->street_address}, {$address->city}\n" .
+                "Total: \${$order->total}\n" .
+                "Items: {$order->items()->count()}\n" .
+                "Status: {$order->status}"
+        );
+
+        foreach ($lowStockProducts as $product) {
+            $telegram->send(
+                "⚠️ <b>Low Stock Alert</b>\n" .
+                    "Product: {$product->name}\n" .
+                    "Remaining stock: {$product->stock}"
+            );
+        }
+
         return response()->json($order->load('items.product', 'address'), 201);
+    }
+
+    // Admin — view ALL orders
+    public function adminIndex(Request $request)
+    {
+        $query = Order::with('user', 'items.product', 'address')->latest();
+
+        if ($request->has('status')) {
+            $query->where('status', $request->status);
+        }
+
+        return response()->json($query->paginate(20));
+    }
+
+    // Admin — update order status
+    public function updateStatus(Request $request, Order $order, TelegramService $telegram)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:pending,paid,shipped,completed,cancelled',
+        ]);
+
+        $wasAlreadyPaid = $order->status === 'paid';
+
+        $order->update($validated);
+
+        if ($validated['status'] === 'paid' && !$wasAlreadyPaid) {
+            $telegram->send(
+                "✅ <b>Payment Confirmed — Order #{$order->id}</b>\n" .
+                    "Customer: {$order->user->name}\n" .
+                    "Total: \${$order->total}\n" .
+                    "Status updated to: Paid"
+            );
+        }
+
+        return response()->json($order);
     }
 }
