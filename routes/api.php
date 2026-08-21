@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Route;
 
 // Public routes — no auth required
 Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/categories/{category}', [CategoryController::class, 'show']);
@@ -83,7 +83,11 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::patch('/products/{product}/images/primary', [ProductImageController::class, 'setPrimary']);
 
     Route::get('/admin/dashboard/summary', [DashboardController::class, 'summary']);
+    Route::get('/admin/dashboard/sales-trend', [DashboardController::class, 'salesTrend']);
 
     Route::get('/admin/orders', [OrderController::class, 'adminIndex']);
     Route::patch('/admin/orders/{order}/status', [OrderController::class, 'updateStatus']);
+
+    Route::get('/admin/reviews',[ReviewController::class,'adminIndex']);
 });
+

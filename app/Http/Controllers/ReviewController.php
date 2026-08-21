@@ -19,6 +19,18 @@ class ReviewController extends Controller
         );
     }
 
+    // Admin — view ALL reviews across the store, paginated
+    public function adminIndex(Request $request)
+    {
+        $query = Review::with(['user:id,name', 'product:id,name'])->latest();
+
+        if ($request->filled('rating')) {
+            $query->where('rating', $request->rating);
+        }
+
+        return response()->json($query->paginate(15));
+    }
+
     // Logged-in user — submit a review for something they purchased
     public function store(Request $request)
     {
@@ -31,19 +43,16 @@ class ReviewController extends Controller
 
         $orderItem = OrderItem::with('order')->findOrFail($validated['order_item_id']);
 
-        // Verify this order item actually belongs to the logged-in user
         if ($orderItem->order->user_id !== $request->user()->id) {
             abort(403, 'You can only review items you purchased');
         }
 
-        // Verify the order is actually completed/paid (not just pending)
         if (!in_array($orderItem->order->status, ['paid', 'shipped', 'completed'])) {
             return response()->json([
                 'message' => 'You can only review items from completed orders',
             ], 422);
         }
 
-        // Prevent duplicate reviews (also enforced at DB level via unique constraint)
         $existing = Review::where('user_id', $request->user()->id)
             ->where('order_item_id', $orderItem->id)
             ->first();
@@ -82,10 +91,10 @@ class ReviewController extends Controller
         return response()->json($review);
     }
 
-    // Logged-in user — delete their own review
+    // Logged-in user OR admin — delete a review
     public function destroy(Request $request, Review $review)
     {
-        if ($review->user_id !== $request->user()->id) {
+        if ($review->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
             abort(403);
         }
 
@@ -93,6 +102,7 @@ class ReviewController extends Controller
 
         return response()->json(['message' => 'Review deleted']);
     }
+
     // Logged-in user — list their purchased items eligible for review
     public function reviewable(Request $request)
     {
