@@ -6,6 +6,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AddressController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\DashboardController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ReviewController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\PaymentController;
 
 /*
 |--------------------------------------------------------------------------
@@ -23,6 +25,9 @@ use Illuminate\Support\Facades\Route;
 // Public routes — no auth required
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+// Public routes
+Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])->middleware('throttle:3,1');
+Route::post('/reset-password', [PasswordResetController::class, 'reset']);
 
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/categories/{category}', [CategoryController::class, 'show']);
@@ -59,6 +64,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reviews', [ReviewController::class, 'store']);
     Route::put('/reviews/{review}', [ReviewController::class, 'update']);
     Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
+
+    Route::post('/orders/{order}/payment', [PaymentController::class, 'generate']);
+    Route::get('/payments/{payment}/status', [PaymentController::class, 'checkStatus']);
+
+
 });
 
 // Admin-only routes — require valid token AND admin role
@@ -88,6 +98,5 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::get('/admin/orders', [OrderController::class, 'adminIndex']);
     Route::patch('/admin/orders/{order}/status', [OrderController::class, 'updateStatus']);
 
-    Route::get('/admin/reviews',[ReviewController::class,'adminIndex']);
+    Route::get('/admin/reviews', [ReviewController::class, 'adminIndex']);
 });
-
