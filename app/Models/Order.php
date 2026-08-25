@@ -12,7 +12,10 @@ class Order extends Model
         'user_id',
         'address_id',
         'status',
-        'total'
+        'total',
+        'transaction_id',
+        'payment_status',
+        'payment_reference',
     ];
     public function items(){
         return $this->hasMany(OrderItem::class);
