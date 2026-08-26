@@ -18,53 +18,107 @@ class PaymentController extends Controller
             abort(403);
         }
 
-        if (!config('services.bakong.token')) {
-            return response()->json(['message' => 'Payment gateway not configured yet'], 503);
+        $token = config('services.bakong.token');
+        $accountId = config('services.bakong.account_id');
+
+        if (!$token || !$accountId) {
+            return response()->json([
+                'message' => 'Bakong payment configuration is missing'
+            ], 503);
         }
 
-        $individualInfo = new IndividualInfo(
-            bakongAccountID: config('services.bakong.account_id'),
-            merchantName: config('services.bakong.merchant_name'),
-            merchantCity: config('services.bakong.merchant_city'),
-            currency: KHQRData::CURRENCY_USD,
-            amount: (float) $order->total,
-            expirationTimestamp: strval(floor(microtime(true) * 1000) + (10 * 60 * 1000)), // expires in 10 minutes
+        $amount = round((float) $order->total, 2);
+
+        if ($amount <= 0) {
+            return response()->json([
+                'message' => 'Invalid order amount'
+            ], 422);
+        }
+
+        $existing = $order->payments()
+            ->where('status', 'pending')
+            ->where('expires_at', '>', now())
+            ->latest()
+            ->first();
+
+        if ($existing) {
+            return response()->json([
+                'payment_id' => $existing->id,
+                'qr_string' => $existing->qr_string,
+                'md5' => $existing->md5,
+                'expires_at' => $existing->expires_at,
+            ]);
+        }
+
+        $expirationTimestamp = (string) (
+            now()->addMinutes(10)->valueOf()
         );
 
-        // Note: generateIndividual is a STATIC method — no token needed to generate a QR
+        $individualInfo = new IndividualInfo(
+            bakongAccountID: $accountId,
+            merchantName: config('services.bakong.merchant_name', 'My Store'),
+            merchantCity: config('services.bakong.merchant_city', 'Phnom Penh'),
+            currency: KHQRData::CURRENCY_USD,
+            amount: $amount,
+            expirationTimestamp: $expirationTimestamp,
+        );
+
         $result = BakongKHQR::generateIndividual($individualInfo);
 
-        if ($result->status['code'] !== 0) {
-            return response()->json(['message' => 'Failed to generate QR code'], 500);
+        if (
+            !isset($result->status['code']) ||
+            $result->status['code'] !== 0 ||
+            empty($result->data['qr']) ||
+            empty($result->data['md5'])
+        ) {
+            return response()->json([
+                'message' => 'Failed to generate KHQR code',
+                'bakong_response' => $result,
+            ], 500);
         }
 
         $payment = Payment::create([
             'order_id' => $order->id,
-            'amount' => $order->total,
+            'method' => 'khqr',
+            'amount' => $amount,
             'currency' => 'USD',
             'md5' => $result->data['md5'],
             'qr_string' => $result->data['qr'],
             'status' => 'pending',
+            'expires_at' => now()->addMinutes(10),
         ]);
 
         return response()->json([
             'payment_id' => $payment->id,
             'qr_string' => $payment->qr_string,
             'md5' => $payment->md5,
+            'expires_at' => $payment->expires_at,
         ], 201);
     }
 
     public function checkStatus(Payment $payment, TelegramService $telegram)
     {
+        if ($payment->order->user_id !== request()->user()->id) {
+            abort(403);
+        }
+
         if ($payment->status === 'paid') {
             return response()->json(['status' => 'paid']);
+        }
+
+        if ($payment->expires_at?->isPast()) {
+            if ($payment->status !== 'expired') {
+                $payment->update(['status' => 'expired']);
+            }
+
+            return response()->json(['status' => 'expired']);
         }
 
         // checkTransactionByMD5 requires a token — instantiate with it
         $bakongKhqr = new BakongKHQR(config('services.bakong.token'));
         $result = $bakongKhqr->checkTransactionByMD5($payment->md5);
 
-        if ($result['responseCode'] === 0) {
+        if (($result['responseCode'] ?? null) === 0) {
             $payment->update([
                 'status' => 'paid',
                 'paid_at' => now(),

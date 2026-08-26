@@ -12,7 +12,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReviewController;
-use App\Http\Controllers\Api\PayWayController;
+use App\Http\Controllers\SkinTypeController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,13 +26,20 @@ use Illuminate\Support\Facades\Route;
 // PUBLIC ROUTES
 // ================================================================
 
+// ------------------------------------------------------------
 // Authentication
+// ------------------------------------------------------------
+
 Route::post('/register', [AuthController::class, 'register']);
 
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:5,1');
 
-// Password reset
+
+// ------------------------------------------------------------
+// Password Reset
+// ------------------------------------------------------------
+
 Route::post(
     '/forgot-password',
     [PasswordResetController::class, 'sendResetLink']
@@ -43,34 +50,75 @@ Route::post(
     [PasswordResetController::class, 'reset']
 );
 
+
+// ------------------------------------------------------------
 // Categories
-Route::get('/categories', [CategoryController::class, 'index']);
-Route::get('/categories/{category}', [CategoryController::class, 'show']);
+// ------------------------------------------------------------
 
+Route::get(
+    '/categories',
+    [CategoryController::class, 'index']
+);
+
+Route::get(
+    '/categories/{category}',
+    [CategoryController::class, 'show']
+);
+
+
+// ------------------------------------------------------------
 // Brands
-Route::get('/brands', [BrandController::class, 'index']);
-Route::get('/brands/{brand}', [BrandController::class, 'show']);
+// ------------------------------------------------------------
 
+Route::get(
+    '/brands',
+    [BrandController::class, 'index']
+);
+
+Route::get(
+    '/brands/{brand}',
+    [BrandController::class, 'show']
+);
+
+
+// ------------------------------------------------------------
+// Skin Types
+// ------------------------------------------------------------
+
+Route::get(
+    '/skin-types',
+    [SkinTypeController::class, 'index']
+);
+
+Route::get(
+    '/skin-types/{skinType}',
+    [SkinTypeController::class, 'show']
+);
+
+
+// ------------------------------------------------------------
 // Products
-Route::get('/products', [ProductController::class, 'index']);
-Route::get('/products/{product}', [ProductController::class, 'show']);
+// ------------------------------------------------------------
 
-// Reviews
+Route::get(
+    '/products',
+    [ProductController::class, 'index']
+);
+
+Route::get(
+    '/products/{product}',
+    [ProductController::class, 'show']
+);
+
+
+// ------------------------------------------------------------
+// Product Reviews
+// ------------------------------------------------------------
+
 Route::get(
     '/products/{product}/reviews',
     [ReviewController::class, 'index']
 );
-
-
-// ================================================================
-// ABA PAYWAY CALLBACK
-// IMPORTANT: PUBLIC - ABA cannot send your Sanctum token
-// ================================================================
-
-Route::post(
-    '/payments/aba/callback',
-    [PayWayController::class, 'callback']
-)->name('payway.callback');
 
 
 // ================================================================
@@ -83,9 +131,20 @@ Route::middleware('auth:sanctum')->group(function () {
     // Authentication
     // ------------------------------------------------------------
 
-    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post(
+        '/logout',
+        [AuthController::class, 'logout']
+    );
 
-    Route::get('/me', [AuthController::class, 'me']);
+    Route::get(
+        '/me',
+        [AuthController::class, 'me']
+    );
+
+
+    // ------------------------------------------------------------
+    // Profile
+    // ------------------------------------------------------------
 
     Route::post(
         '/profile/image',
@@ -107,7 +166,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // Cart
     // ------------------------------------------------------------
 
-    Route::get('/cart', [CartController::class, 'index']);
+    Route::get(
+        '/cart',
+        [CartController::class, 'index']
+    );
 
     Route::post(
         '/cart/items',
@@ -134,7 +196,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // Orders
     // ------------------------------------------------------------
 
-    Route::get('/orders', [OrderController::class, 'index']);
+    Route::get(
+        '/orders',
+        [OrderController::class, 'index']
+    );
 
     Route::get(
         '/orders/{order}',
@@ -148,19 +213,17 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
     // ------------------------------------------------------------
-    // ABA PAYWAY
+    // Bakong KHQR Payment
     // ------------------------------------------------------------
 
-    // Create ABA QR payment
     Route::post(
-        '/payments/aba/create',
-        [PayWayController::class, 'createPayment']
+        '/orders/{order}/payment',
+        [PaymentController::class, 'generate']
     );
 
-    // React checks this every 5 seconds
-    Route::post(
-        '/payments/aba/check',
-        [PayWayController::class, 'checkPayment']
+    Route::get(
+        '/payments/{payment}/status',
+        [PaymentController::class, 'checkStatus']
     );
 
 
@@ -187,23 +250,6 @@ Route::middleware('auth:sanctum')->group(function () {
         '/reviews/{review}',
         [ReviewController::class, 'destroy']
     );
-
-
-    // ------------------------------------------------------------
-    // OLD / OTHER PAYMENT SYSTEM
-    // ------------------------------------------------------------
-    // Keep these only if you are still using PaymentController
-    // for another payment method.
-
-    Route::post(
-        '/orders/{order}/payment',
-        [PaymentController::class, 'generate']
-    );
-
-    Route::get(
-        '/payments/{payment}/status',
-        [PaymentController::class, 'checkStatus']
-    );
 });
 
 
@@ -213,7 +259,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
 Route::middleware([
     'auth:sanctum',
-    'admin'
+    'admin',
 ])->group(function () {
 
     // ------------------------------------------------------------
@@ -262,6 +308,26 @@ Route::middleware([
 
 
     // ------------------------------------------------------------
+    // Skin Types
+    // ------------------------------------------------------------
+
+    Route::post(
+        '/skin-types',
+        [SkinTypeController::class, 'store']
+    );
+
+    Route::put(
+        '/skin-types/{skinType}',
+        [SkinTypeController::class, 'update']
+    );
+
+    Route::delete(
+        '/skin-types/{skinType}',
+        [SkinTypeController::class, 'destroy']
+    );
+
+
+    // ------------------------------------------------------------
     // Products
     // ------------------------------------------------------------
 
@@ -279,6 +345,11 @@ Route::middleware([
         '/products/{product}',
         [ProductController::class, 'destroy']
     );
+
+
+    // ------------------------------------------------------------
+    // Product Images
+    // ------------------------------------------------------------
 
     Route::post(
         '/products/{product}/images',

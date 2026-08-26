@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Order extends Model
 {
     use HasFactory;
+
     protected $fillable = [
         'user_id',
         'address_id',
@@ -16,14 +17,33 @@ class Order extends Model
         'transaction_id',
         'payment_status',
         'payment_reference',
+        'khqr_qr_string',
+        'khqr_expires_at',
+        'paid_at',
     ];
-    public function items(){
+
+    protected $casts = [
+        'total' => 'decimal:2',
+        'khqr_expires_at' => 'datetime',
+        'paid_at' => 'datetime',
+    ];
+
+    public function items()
+    {
         return $this->hasMany(OrderItem::class);
     }
-    public function address(){
+
+    public function address()
+    {
         return $this->belongsTo(Address::class);
     }
-    public function user(){
+
+    public function user()
+    {
         return $this->belongsTo(User::class);
+    }
+    public function payments()
+    {
+        return $this->hasMany(Payment::class);
     }
 }
