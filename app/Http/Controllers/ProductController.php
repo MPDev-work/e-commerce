@@ -18,7 +18,7 @@ class ProductController extends Controller
             ->withAvg('reviews', 'rating')
             ->withCount('reviews');
 
-        // Text search — name or description
+        // Text search — name or description    
         if ($request->filled('search')) {
             $search = $request->search;
 

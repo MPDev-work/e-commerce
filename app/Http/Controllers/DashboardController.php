@@ -30,7 +30,7 @@ class DashboardController extends Controller
     }
     public function salesTrend(Request $request)
     {
-        $range = $request->get('range', '14d'); // 7d, 14d, 30d, 12m
+        $range = $request->get('range', '14d'); 
 
         if ($range === '12m') {
             $data = collect(range(11, 0))->map(function ($monthsAgo) {
