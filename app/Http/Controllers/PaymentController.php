@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Payment;
+use App\Services\OrderCancellationService;
 use App\Services\TelegramService;
 use Illuminate\Http\Request;
 use KHQR\BakongKHQR;
@@ -96,7 +97,11 @@ class PaymentController extends Controller
         ], 201);
     }
 
-    public function checkStatus(Payment $payment, TelegramService $telegram)
+    public function checkStatus(
+        Payment $payment,
+        TelegramService $telegram,
+        OrderCancellationService $orderCancellation
+    )
     {
         if ($payment->order->user_id !== request()->user()->id) {
             abort(403);
@@ -111,10 +116,14 @@ class PaymentController extends Controller
                 $payment->update(['status' => 'expired']);
             }
 
+            $this->restoreOrderIfNoActivePayment($payment, $orderCancellation);
+
             return response()->json(['status' => 'expired']);
         }
 
-        // checkTransactionByMD5 requires a token — instantiate with it
+        if ($payment->status !== 'pending') {
+            return response()->json(['status' => $payment->status]);
+        }
         $bakongKhqr = new BakongKHQR(config('services.bakong.token'));
         $result = $bakongKhqr->checkTransactionByMD5($payment->md5);
 
@@ -134,5 +143,44 @@ class PaymentController extends Controller
         }
 
         return response()->json(['status' => $payment->fresh()->status]);
+    }
+
+    public function cancel(
+        Request $request,
+        Payment $payment,
+        OrderCancellationService $orderCancellation
+    )
+    {
+        if ($payment->order->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        if ($payment->status === 'paid') {
+            return response()->json([
+                'message' => 'A paid payment cannot be cancelled.',
+            ], 422);
+        }
+
+        if ($payment->status === 'pending') {
+            $payment->update(['status' => 'cancelled']);
+        }
+
+        $this->restoreOrderIfNoActivePayment($payment, $orderCancellation);
+
+        return response()->json(['status' => $payment->fresh()->status]);
+    }
+
+    private function restoreOrderIfNoActivePayment(
+        Payment $payment,
+        OrderCancellationService $orderCancellation
+    ): void {
+        $hasActivePayment = $payment->order->payments()
+            ->where('status', 'pending')
+            ->where('expires_at', '>', now())
+            ->exists();
+
+        if (! $hasActivePayment) {
+            $orderCancellation->cancelPendingOrder($payment->order);
+        }
     }
 }

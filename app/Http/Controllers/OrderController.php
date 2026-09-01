@@ -5,19 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Services\OrderCancellationService;
 use App\Services\TelegramService;
 
 class OrderController extends Controller
 {
-    // List the logged-in user's own orders
     public function index(Request $request)
     {
         return response()->json(
             $request->user()->orders()->with('items.product', 'address')->latest()->get()
         );
     }
-
-    // View one order (must belong to the logged-in user)
     public function show(Request $request, Order $order)
     {
         if ($order->user_id !== $request->user()->id) {
@@ -27,8 +25,7 @@ class OrderController extends Controller
         return response()->json($order->load('items.product', 'address'));
     }
 
-    // Checkout: convert cart into an order
-    public function store(Request $request, TelegramService $telegram)
+    public function store(Request $request)
     {
         $validated = $request->validate([
             'address_id' => 'required|exists:addresses,id',
@@ -50,7 +47,7 @@ class OrderController extends Controller
             }
         }
 
-        $result = DB::transaction(function () use ($cart, $user, $address) {
+        $order = DB::transaction(function () use ($cart, $user, $address) {
             $total = $cart->items->sum(fn($item) => $item->product->price * $item->quantity);
 
             $order = $user->orders()->create([
@@ -58,8 +55,6 @@ class OrderController extends Controller
                 'status' => 'pending',
                 'total' => $total,
             ]);
-
-            $lowStockProducts = [];
 
             foreach ($cart->items as $item) {
                 $order->items()->create([
@@ -70,43 +65,16 @@ class OrderController extends Controller
                 ]);
 
                 $item->product->decrement('stock', $item->quantity);
-
-                if ($item->product->fresh()->stock <= 5) {
-                    $lowStockProducts[] = $item->product->fresh();
-                }
             }
 
             $cart->items()->delete();
 
-            return ['order' => $order, 'low_stock' => $lowStockProducts];
+            return $order;
         });
-
-        $order = $result['order'];
-        $lowStockProducts = $result['low_stock'];
-
-        $telegram->send(
-            "🛒 <b>New Order #{$order->id}</b>\n" .
-                "Customer: {$user->name}\n" .
-                "Email: {$user->email}\n" .
-                "Phone: {$address->phone}\n" .
-                "Address: {$address->street_address}, {$address->city}\n" .
-                "Total: \${$order->total}\n" .
-                "Items: {$order->items()->count()}\n" .
-                "Status: {$order->status}"
-        );
-
-        foreach ($lowStockProducts as $product) {
-            $telegram->send(
-                "⚠️ <b>Low Stock Alert</b>\n" .
-                    "Product: {$product->name}\n" .
-                    "Remaining stock: {$product->stock}"
-            );
-        }
 
         return response()->json($order->load('items.product', 'address'), 201);
     }
 
-    // Admin — view ALL orders
     public function adminIndex(Request $request)
     {
         $query = Order::with('user', 'items.product', 'address')->latest();
@@ -117,9 +85,12 @@ class OrderController extends Controller
 
         return response()->json($query->paginate(20));
     }
-
-    // Admin — update order status
-    public function updateStatus(Request $request, Order $order, TelegramService $telegram)
+    public function updateStatus(
+        Request $request,
+        Order $order,
+        TelegramService $telegram,
+        OrderCancellationService $orderCancellation
+    )
     {
         $validated = $request->validate([
             'status' => 'required|in:pending,paid,shipped,completed,cancelled',
@@ -127,7 +98,12 @@ class OrderController extends Controller
 
         $wasAlreadyPaid = $order->status === 'paid';
 
-        $order->update($validated);
+        if ($validated['status'] === 'cancelled' && $order->status === 'pending') {
+            $orderCancellation->cancelPendingOrder($order);
+            $order->refresh();
+        } else {
+            $order->update($validated);
+        }
 
         if ($validated['status'] === 'paid' && !$wasAlreadyPaid) {
             $telegram->send(

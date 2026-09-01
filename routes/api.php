@@ -226,6 +226,11 @@ Route::middleware('auth:sanctum')->group(function () {
         [PaymentController::class, 'checkStatus']
     );
 
+    Route::post(
+        '/payments/{payment}/cancel',
+        [PaymentController::class, 'cancel']
+    );
+
 
     // ------------------------------------------------------------
     // Reviews

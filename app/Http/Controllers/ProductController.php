@@ -18,7 +18,7 @@ class ProductController extends Controller
             ->withAvg('reviews', 'rating')
             ->withCount('reviews');
 
-        // Text search — name or description    
+        // Text search — name or description
         if ($request->filled('search')) {
             $search = $request->search;
 
@@ -36,7 +36,6 @@ class ProductController extends Controller
             );
         }
 
-        // Filter by brand
         if ($request->filled('brand_id')) {
             $query->where(
                 'brand_id',
@@ -44,7 +43,6 @@ class ProductController extends Controller
             );
         }
 
-        // Filter by skin type
         if ($request->filled('skin_type_id')) {
             $query->whereHas('skinTypes', function ($q) use ($request) {
                 $q->where(
@@ -53,8 +51,7 @@ class ProductController extends Controller
                 );
             });
         }
-
-        // Filter by multiple skin types
+    
         if ($request->filled('skin_type_ids')) {
             $skinTypeIds = $request->skin_type_ids;
 
