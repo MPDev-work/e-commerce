@@ -14,21 +14,8 @@ class AddressController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'type' => 'nullable|in:home,work,other',
-            'full_name' => 'required|string|max:255',
-            'phone' => 'required|string|max:30',
-            'street_address' => 'required|string|max:255',
-            'complex_unit' => 'nullable|string|max:255',
-            'suburb' => 'nullable|string|max:100',
-            'city' => 'required|string|max:100',
-            'province_state' => 'required|string|max:100',
-            'postal_code' => 'required|string|max:20',
-            'country' => 'nullable|string|max:100',
-            'delivery_instructions' => 'nullable|string',
-            'is_default' => 'boolean',
-        ]);
-        if (!empty($validated['is_default'])) {
+        $validated = $request->validate($this->addressRules());
+        if (! empty($validated['is_default'])) {
             $request->user()->addresses()->update(['is_default' => false]);
         }
 
@@ -48,22 +35,9 @@ class AddressController extends Controller
     {
         $this->authorizeOwnership($request, $address);
 
-        $validated = $request->validate([
-            'type' => 'nullable|in:home,work,other',
-            'full_name' => 'required|string|max:255',
-            'phone' => 'required|string|max:30',
-            'street_address' => 'required|string|max:255',
-            'complex_unit' => 'nullable|string|max:255',
-            'suburb' => 'nullable|string|max:100',
-            'city' => 'required|string|max:100',
-            'province_state' => 'required|string|max:100',
-            'postal_code' => 'required|string|max:20',
-            'country' => 'nullable|string|max:100',
-            'delivery_instructions' => 'nullable|string',
-            'is_default' => 'boolean',
-        ]);
+        $validated = $request->validate($this->addressRules());
 
-        if (!empty($validated['is_default'])) {
+        if (! empty($validated['is_default'])) {
             $request->user()->addresses()
                 ->where('id', '!=', $address->id)
                 ->update(['is_default' => false]);
@@ -88,5 +62,19 @@ class AddressController extends Controller
         if ($address->user_id !== $request->user()->id) {
             abort(403, 'Forbidden');
         }
+    }
+
+    private function addressRules(): array
+    {
+        return [
+            'full_name' => 'required|string|max:255',
+            'telephone' => 'required|string|max:30',
+            'city_province' => 'required|string|max:100',
+            'district' => 'required|string|max:100',
+            'commune' => 'required|string|max:100',
+            'street' => 'nullable|string|max:255',
+            'label' => 'nullable|string|max:100',
+            'is_default' => 'sometimes|boolean',
+        ];
     }
 }

@@ -10,17 +10,13 @@ class Address extends Model
     use HasFactory;
     protected $fillable = [
         'user_id',
-        'type',
         'full_name',
-        'phone',
-        'street_address',
-        'complex_unit',
-        'suburb',
-        'city',
-        'province_state',
-        'postal_code',
-        'country',
-        'delivery_instructions',
+        'telephone',
+        'city_province',
+        'district',
+        'commune',
+        'street',
+        'label',
         'is_default',
     ];
     public function user(){

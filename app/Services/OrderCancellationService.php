@@ -9,11 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class OrderCancellationService
 {
-    /**
-     * Cancel a pending order and return its reserved items to the customer's cart.
-     *
-     * The status check makes this safe to call more than once.
-     */
+
     public function cancelPendingOrder(Order $order): bool
     {
         return DB::transaction(function () use ($order) {

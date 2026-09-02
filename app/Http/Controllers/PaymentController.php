@@ -52,7 +52,7 @@ class PaymentController extends Controller
         }
 
         $expirationTimestamp = (string) (
-            now()->addMinutes(10)->valueOf()
+            now()->addMinutes(3)->valueOf()
         );
 
         $individualInfo = new IndividualInfo(
@@ -86,7 +86,7 @@ class PaymentController extends Controller
             'md5' => $result->data['md5'],
             'qr_string' => $result->data['qr'],
             'status' => 'pending',
-            'expires_at' => now()->addMinutes(10),
+            'expires_at' => now()->addMinutes(3),
         ]);
 
         return response()->json([

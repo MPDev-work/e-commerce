@@ -18,8 +18,7 @@ return new class extends Migration
             $table->enum('type', ['home', 'work', 'other'])->default('home');
             $table->string('full_name');
             $table->string('phone');
-
-            $table->string('street_address');         
+            $table->string('street_address');
             $table->string('complex_unit')->nullable();
             $table->string('suburb')->nullable();
             $table->string('city');

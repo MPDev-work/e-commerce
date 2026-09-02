@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\AddressController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LocationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
@@ -13,33 +15,12 @@ use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SkinTypeController;
-use App\Http\Controllers\Auth\PasswordResetController;
 use Illuminate\Support\Facades\Route;
-
-/*
-|--------------------------------------------------------------------------
-| API Routes
-|--------------------------------------------------------------------------
-*/
-
-// ================================================================
-// PUBLIC ROUTES
-// ================================================================
-
-// ------------------------------------------------------------
-// Authentication
-// ------------------------------------------------------------
 
 Route::post('/register', [AuthController::class, 'register']);
 
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:5,1');
-
-
-// ------------------------------------------------------------
-// Password Reset
-// ------------------------------------------------------------
-
 Route::post(
     '/forgot-password',
     [PasswordResetController::class, 'sendResetLink']
@@ -49,11 +30,6 @@ Route::post(
     '/reset-password',
     [PasswordResetController::class, 'reset']
 );
-
-
-// ------------------------------------------------------------
-// Categories
-// ------------------------------------------------------------
 
 Route::get(
     '/categories',
@@ -65,6 +41,9 @@ Route::get(
     [CategoryController::class, 'show']
 );
 
+Route::get('/locations/provinces', [LocationController::class, 'provinces']);
+Route::get('/locations/provinces/{province:code}/districts', [LocationController::class, 'districts']);
+Route::get('/locations/districts/{district:code}/communes', [LocationController::class, 'communes']);
 
 // ------------------------------------------------------------
 // Brands
@@ -80,7 +59,6 @@ Route::get(
     [BrandController::class, 'show']
 );
 
-
 // ------------------------------------------------------------
 // Skin Types
 // ------------------------------------------------------------
@@ -94,7 +72,6 @@ Route::get(
     '/skin-types/{skinType}',
     [SkinTypeController::class, 'show']
 );
-
 
 // ------------------------------------------------------------
 // Products
@@ -110,7 +87,6 @@ Route::get(
     [ProductController::class, 'show']
 );
 
-
 // ------------------------------------------------------------
 // Product Reviews
 // ------------------------------------------------------------
@@ -119,7 +95,6 @@ Route::get(
     '/products/{product}/reviews',
     [ReviewController::class, 'index']
 );
-
 
 // ================================================================
 // PROTECTED ROUTES
@@ -141,7 +116,6 @@ Route::middleware('auth:sanctum')->group(function () {
         [AuthController::class, 'me']
     );
 
-
     // ------------------------------------------------------------
     // Profile
     // ------------------------------------------------------------
@@ -152,19 +126,12 @@ Route::middleware('auth:sanctum')->group(function () {
     );
 
 
-    // ------------------------------------------------------------
-    // Addresses
-    // ------------------------------------------------------------
 
     Route::apiResource(
         'addresses',
         AddressController::class
     );
 
-
-    // ------------------------------------------------------------
-    // Cart
-    // ------------------------------------------------------------
 
     Route::get(
         '/cart',
@@ -191,7 +158,6 @@ Route::middleware('auth:sanctum')->group(function () {
         [CartController::class, 'clear']
     );
 
-
     // ------------------------------------------------------------
     // Orders
     // ------------------------------------------------------------
@@ -211,7 +177,6 @@ Route::middleware('auth:sanctum')->group(function () {
         [OrderController::class, 'store']
     );
 
-
     // ------------------------------------------------------------
     // Bakong KHQR Payment
     // ------------------------------------------------------------
@@ -230,7 +195,6 @@ Route::middleware('auth:sanctum')->group(function () {
         '/payments/{payment}/cancel',
         [PaymentController::class, 'cancel']
     );
-
 
     // ------------------------------------------------------------
     // Reviews
@@ -256,7 +220,6 @@ Route::middleware('auth:sanctum')->group(function () {
         [ReviewController::class, 'destroy']
     );
 });
-
 
 // ================================================================
 // ADMIN ROUTES
@@ -286,7 +249,6 @@ Route::middleware([
         [CategoryController::class, 'destroy']
     );
 
-
     // ------------------------------------------------------------
     // Brands
     // ------------------------------------------------------------
@@ -311,7 +273,6 @@ Route::middleware([
         [BrandController::class, 'uploadLogo']
     );
 
-
     // ------------------------------------------------------------
     // Skin Types
     // ------------------------------------------------------------
@@ -330,7 +291,6 @@ Route::middleware([
         '/skin-types/{skinType}',
         [SkinTypeController::class, 'destroy']
     );
-
 
     // ------------------------------------------------------------
     // Products
@@ -351,7 +311,6 @@ Route::middleware([
         [ProductController::class, 'destroy']
     );
 
-
     // ------------------------------------------------------------
     // Product Images
     // ------------------------------------------------------------
@@ -371,7 +330,6 @@ Route::middleware([
         [ProductImageController::class, 'setPrimary']
     );
 
-
     // ------------------------------------------------------------
     // Dashboard
     // ------------------------------------------------------------
@@ -386,7 +344,6 @@ Route::middleware([
         [DashboardController::class, 'salesTrend']
     );
 
-
     // ------------------------------------------------------------
     // Admin Orders
     // ------------------------------------------------------------
@@ -400,7 +357,6 @@ Route::middleware([
         '/admin/orders/{order}/status',
         [OrderController::class, 'updateStatus']
     );
-
 
     // ------------------------------------------------------------
     // Admin Reviews

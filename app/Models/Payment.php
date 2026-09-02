@@ -19,6 +19,12 @@ class Payment extends Model
         'status',
         'paid_at',
         'external_ref',
+        'expires_at',
+    ];
+
+    protected $casts = [
+        'expires_at' => 'datetime',
+        'paid_at' => 'datetime',
     ];
 
     public function order()

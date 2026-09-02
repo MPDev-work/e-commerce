@@ -19,7 +19,8 @@ class DatabaseSeeder extends Seeder
         //     'email' => 'test@example.com',
         // ]);
         $this->call([
-            SkinTypeSeeder::class
+            SkinTypeSeeder::class,
+            CambodiaLocationSeeder::class,
         ]);
     }
 }

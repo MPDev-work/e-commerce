@@ -19,7 +19,6 @@ class CartController extends Controller
         return response()->json($cart->load('items.product'));
     }
 
-    // Add a product to the cart (or increase quantity if already in cart)
     public function store(Request $request)
     {
         $validated = $request->validate([
