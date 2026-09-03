@@ -42,7 +42,10 @@ class OrderCancellationService
                 Product::whereKey($item->product_id)->increment('stock', $item->quantity);
             }
 
-            $order->update(['status' => 'cancelled']);
+            // An unpaid checkout is only a temporary reservation.  Once the
+            // payment is cancelled or expires, restore its stock/cart and
+            // remove the draft order instead of retaining a cancellation.
+            $order->delete();
 
             return true;
         });

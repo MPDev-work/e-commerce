@@ -7,6 +7,7 @@ use App\Http\Controllers\BrandController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
@@ -45,9 +46,6 @@ Route::get('/locations/provinces', [LocationController::class, 'provinces']);
 Route::get('/locations/provinces/{province:code}/districts', [LocationController::class, 'districts']);
 Route::get('/locations/districts/{district:code}/communes', [LocationController::class, 'communes']);
 
-// ------------------------------------------------------------
-// Brands
-// ------------------------------------------------------------
 
 Route::get(
     '/brands',
@@ -58,25 +56,14 @@ Route::get(
     '/brands/{brand}',
     [BrandController::class, 'show']
 );
-
-// ------------------------------------------------------------
-// Skin Types
-// ------------------------------------------------------------
-
 Route::get(
     '/skin-types',
     [SkinTypeController::class, 'index']
 );
-
 Route::get(
     '/skin-types/{skinType}',
     [SkinTypeController::class, 'show']
 );
-
-// ------------------------------------------------------------
-// Products
-// ------------------------------------------------------------
-
 Route::get(
     '/products',
     [ProductController::class, 'index']
@@ -86,20 +73,10 @@ Route::get(
     '/products/{product}',
     [ProductController::class, 'show']
 );
-
-// ------------------------------------------------------------
-// Product Reviews
-// ------------------------------------------------------------
-
 Route::get(
     '/products/{product}/reviews',
     [ReviewController::class, 'index']
 );
-
-// ================================================================
-// PROTECTED ROUTES
-// ================================================================
-
 Route::middleware('auth:sanctum')->group(function () {
 
     // ------------------------------------------------------------
@@ -125,13 +102,39 @@ Route::middleware('auth:sanctum')->group(function () {
         [ProfileController::class, 'uploadProfileImage']
     );
 
+    Route::put(
+        '/profile',
+        [ProfileController::class, 'updateProfile']
+    );
 
+    Route::put(
+        '/profile/password',
+        [ProfileController::class, 'updatePassword']
+    );
 
     Route::apiResource(
         'addresses',
         AddressController::class
     );
 
+    // ------------------------------------------------------------
+    // Favorites
+    // ------------------------------------------------------------
+
+    Route::get(
+        '/favorites',
+        [FavoriteController::class, 'index']
+    );
+
+    Route::post(
+        '/favorites',
+        [FavoriteController::class, 'store']
+    );
+
+    Route::delete(
+        '/favorites/{productId}',
+        [FavoriteController::class, 'destroy']
+    );
 
     Route::get(
         '/cart',
@@ -157,11 +160,6 @@ Route::middleware('auth:sanctum')->group(function () {
         '/cart',
         [CartController::class, 'clear']
     );
-
-    // ------------------------------------------------------------
-    // Orders
-    // ------------------------------------------------------------
-
     Route::get(
         '/orders',
         [OrderController::class, 'index']
@@ -176,11 +174,6 @@ Route::middleware('auth:sanctum')->group(function () {
         '/orders',
         [OrderController::class, 'store']
     );
-
-    // ------------------------------------------------------------
-    // Bakong KHQR Payment
-    // ------------------------------------------------------------
-
     Route::post(
         '/orders/{order}/payment',
         [PaymentController::class, 'generate']
@@ -195,10 +188,6 @@ Route::middleware('auth:sanctum')->group(function () {
         '/payments/{payment}/cancel',
         [PaymentController::class, 'cancel']
     );
-
-    // ------------------------------------------------------------
-    // Reviews
-    // ------------------------------------------------------------
 
     Route::get(
         '/reviewable-items',
@@ -221,9 +210,6 @@ Route::middleware('auth:sanctum')->group(function () {
     );
 });
 
-// ================================================================
-// ADMIN ROUTES
-// ================================================================
 
 Route::middleware([
     'auth:sanctum',
@@ -329,11 +315,6 @@ Route::middleware([
         '/products/{product}/images/primary',
         [ProductImageController::class, 'setPrimary']
     );
-
-    // ------------------------------------------------------------
-    // Dashboard
-    // ------------------------------------------------------------
-
     Route::get(
         '/admin/dashboard/summary',
         [DashboardController::class, 'summary']

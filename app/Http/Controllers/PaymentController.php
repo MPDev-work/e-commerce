@@ -167,7 +167,7 @@ class PaymentController extends Controller
 
         $this->restoreOrderIfNoActivePayment($payment, $orderCancellation);
 
-        return response()->json(['status' => $payment->fresh()->status]);
+        return response()->json(['status' => 'cancelled']);
     }
 
     private function restoreOrderIfNoActivePayment(

@@ -13,7 +13,7 @@ class OrderController extends Controller
     public function index(Request $request)
     {
         return response()->json(
-            $request->user()->orders()->with('items.product', 'address')->latest()->get()
+            $request->user()->orders()->with('items.product', 'address', 'payments')->latest()->get()
         );
     }
     public function show(Request $request, Order $order)
@@ -22,7 +22,7 @@ class OrderController extends Controller
             abort(403, 'Forbidden');
         }
 
-        return response()->json($order->load('items.product', 'address'));
+        return response()->json($order->load('items.product', 'address', 'payments'));
     }
 
     public function store(Request $request)
@@ -99,8 +99,9 @@ class OrderController extends Controller
         $wasAlreadyPaid = $order->status === 'paid';
 
         if ($validated['status'] === 'cancelled' && $order->status === 'pending') {
-            $orderCancellation->cancelPendingOrder($order);
-            $order->refresh();
+            if ($orderCancellation->cancelPendingOrder($order)) {
+                return response()->json(['deleted' => true]);
+            }
         } else {
             $order->update($validated);
         }
