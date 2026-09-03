@@ -216,9 +216,6 @@ Route::middleware([
     'admin',
 ])->group(function () {
 
-    // ------------------------------------------------------------
-    // Categories
-    // ------------------------------------------------------------
 
     Route::post(
         '/categories',
@@ -234,10 +231,6 @@ Route::middleware([
         '/categories/{category}',
         [CategoryController::class, 'destroy']
     );
-
-    // ------------------------------------------------------------
-    // Brands
-    // ------------------------------------------------------------
 
     Route::post(
         '/brands',
@@ -259,10 +252,6 @@ Route::middleware([
         [BrandController::class, 'uploadLogo']
     );
 
-    // ------------------------------------------------------------
-    // Skin Types
-    // ------------------------------------------------------------
-
     Route::post(
         '/skin-types',
         [SkinTypeController::class, 'store']
@@ -278,9 +267,6 @@ Route::middleware([
         [SkinTypeController::class, 'destroy']
     );
 
-    // ------------------------------------------------------------
-    // Products
-    // ------------------------------------------------------------
 
     Route::post(
         '/products',
@@ -297,9 +283,6 @@ Route::middleware([
         [ProductController::class, 'destroy']
     );
 
-    // ------------------------------------------------------------
-    // Product Images
-    // ------------------------------------------------------------
 
     Route::post(
         '/products/{product}/images',
@@ -325,9 +308,6 @@ Route::middleware([
         [DashboardController::class, 'salesTrend']
     );
 
-    // ------------------------------------------------------------
-    // Admin Orders
-    // ------------------------------------------------------------
 
     Route::get(
         '/admin/orders',

@@ -2,43 +2,73 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Favorite;
 use Illuminate\Http\Request;
 
 class FavoriteController extends Controller
 {
-
     public function index(Request $request)
     {
-        return response()->json(
-            $request->user()->favorites()->with('product')->latest()->get()
-        );
+        $favorites = $request->user()
+            ->favorites()
+            ->with('product')
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'data' => $favorites,
+        ]);
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'product_id' => 'required|exists:products,id',
-        ]);
-        $request->user()->favorites()->firstOrCreate([
-            'product_id' => $validated['product_id'],
+            'product_id' => [
+                'required',
+                'integer',
+                'exists:products,id',
+            ],
         ]);
 
-        return response()->json(
-            $request->user()->favorites()->with('product')->latest()->get(),
-            201
-        );
+        $request->user()
+            ->favorites()
+            ->firstOrCreate([
+                'product_id' => $validated['product_id'],
+            ]);
+
+        $favorites = $request->user()
+            ->favorites()
+            ->with('product')
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'data' => $favorites,
+        ], 201);
     }
 
     public function destroy(Request $request, $productId)
     {
-        $request->user()->favorites()
+        $favorite = $request->user()
+            ->favorites()
             ->where('product_id', $productId)
-            ->firstOrFail()
-            ->delete();
+            ->first();
 
-        return response()->json(
-            $request->user()->favorites()->with('product')->latest()->get()
-        );
+        if (!$favorite) {
+            return response()->json([
+                'message' => 'Favorite not found.',
+            ], 404);
+        }
+
+        $favorite->delete();
+
+        $favorites = $request->user()
+            ->favorites()
+            ->with('product')
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'data' => $favorites,
+        ]);
     }
 }
