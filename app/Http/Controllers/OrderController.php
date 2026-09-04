@@ -3,118 +3,316 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\OrderItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Services\OrderCancellationService;
-use App\Services\TelegramService;
+use Carbon\Carbon;
 
-class OrderController extends Controller
+class DashboardController extends Controller
 {
-    public function index(Request $request)
+    public function summary()
     {
-        return response()->json(
-            $request->user()->orders()->with('items.product', 'address', 'payments')->latest()->get()
+        $now = Carbon::now();
+
+        $saleStatuses = [
+            'paid',
+            'shipped',
+            'completed',
+        ];
+
+        /*
+        |--------------------------------------------------------------------------
+        | Sales
+        |--------------------------------------------------------------------------
+        */
+
+        $totalSales = Order::whereIn('status', $saleStatuses)
+            ->sum('total');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Orders
+        |--------------------------------------------------------------------------
+        */
+
+        $totalOrders = Order::count();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Customers
+        |--------------------------------------------------------------------------
+        */
+
+        $totalCustomers = DB::table('users')
+            ->where('role', 'customer')
+            ->count();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Products
+        |--------------------------------------------------------------------------
+        */
+
+        $totalProducts = DB::table('products')->count();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Order Status Counts
+        |--------------------------------------------------------------------------
+        */
+
+        $ordersCompleted = Order::where('status', 'completed')->count();
+
+        $ordersPending = Order::where('status', 'pending')->count();
+
+        $ordersCancelled = Order::where('status', 'cancelled')->count();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Recent Orders
+        |--------------------------------------------------------------------------
+        | Uses created_at timestamp.
+        | Newest orders appear first.
+        */
+
+        $recentOrders = Order::with([
+            'user',
+            'items.product',
+        ])
+            ->latest('created_at')
+            ->limit(5)
+            ->get()
+            ->map(function ($order) {
+                $firstItem = $order->items->first();
+
+                return [
+                    'id' => $order->id,
+
+                    'customer_name' => $order->user?->name ?? 'Customer',
+
+                    'product_name' => $firstItem?->product_name
+                        ?? $firstItem?->product?->name
+                        ?? 'Multiple Products',
+
+                    'items_count' => $order->items->sum('quantity'),
+
+                    'created_at' => $order->created_at,
+
+                    'payment_method' => $order->payments->first()?->method
+                        ?? $order->payment_method
+                        ?? null,
+
+                    'total' => $order->total,
+
+                    'status' => $order->status,
+                ];
+            });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Top Selling Products
+        |--------------------------------------------------------------------------
+        | Based on real order_items.
+        |
+        | Only paid, shipped and completed orders count as sales.
+        |
+        | Current period = last 30 days.
+        */
+
+        $periodStart = $now->copy()->subDays(30);
+
+        $topProducts = OrderItem::query()
+            ->with([
+                'product.images',
+            ])
+            ->whereHas('order', function ($query) use ($saleStatuses, $periodStart) {
+                $query
+                    ->whereIn('status', $saleStatuses)
+                    ->where('created_at', '>=', $periodStart);
+            })
+            ->select(
+                'product_id',
+                DB::raw('SUM(quantity) as total_sold'),
+                DB::raw('SUM(quantity * price) as total_revenue')
+            )
+            ->groupBy('product_id')
+            ->orderByDesc('total_sold')
+            ->limit(5)
+            ->get()
+            ->map(function ($item) {
+                $product = $item->product;
+
+                return [
+                    'id' => $product?->id ?? $item->product_id,
+
+                    'name' => $product?->name
+                        ?? 'Product',
+
+                    'image' => $product?->images?->first()?->url
+                        ?? $product?->images?->first()?->image_url
+                        ?? null,
+
+                    'sales' => (int) $item->total_sold,
+
+                    'quantity_sold' => (int) $item->total_sold,
+
+                    'revenue' => (float) $item->total_revenue,
+                ];
+            })
+            ->values();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Growth
+        |--------------------------------------------------------------------------
+        */
+
+        $currentPeriodStart = $now->copy()->subDays(30);
+        $previousPeriodStart = $now->copy()->subDays(60);
+
+        $currentSales = Order::whereIn('status', $saleStatuses)
+            ->whereBetween('created_at', [
+                $currentPeriodStart,
+                $now,
+            ])
+            ->sum('total');
+
+        $previousSales = Order::whereIn('status', $saleStatuses)
+            ->whereBetween('created_at', [
+                $previousPeriodStart,
+                $currentPeriodStart,
+            ])
+            ->sum('total');
+
+        $salesGrowth = $this->calculateGrowth(
+            $currentSales,
+            $previousSales
+        );
+
+        $currentOrders = Order::whereBetween('created_at', [
+            $currentPeriodStart,
+            $now,
+        ])->count();
+
+        $previousOrders = Order::whereBetween('created_at', [
+            $previousPeriodStart,
+            $currentPeriodStart,
+        ])->count();
+
+        $ordersGrowth = $this->calculateGrowth(
+            $currentOrders,
+            $previousOrders
+        );
+
+        $currentCustomers = DB::table('users')
+            ->where('role', 'customer')
+            ->whereBetween('created_at', [
+                $currentPeriodStart,
+                $now,
+            ])
+            ->count();
+
+        $previousCustomers = DB::table('users')
+            ->where('role', 'customer')
+            ->whereBetween('created_at', [
+                $previousPeriodStart,
+                $currentPeriodStart,
+            ])
+            ->count();
+
+        $customersGrowth = $this->calculateGrowth(
+            $currentCustomers,
+            $previousCustomers
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Response
+        |--------------------------------------------------------------------------
+        */
+
+        return response()->json([
+            'total_sales' => (float) $totalSales,
+            'sales_growth' => $salesGrowth,
+
+            'total_orders' => $totalOrders,
+            'orders_growth' => $ordersGrowth,
+
+            'total_customers' => $totalCustomers,
+            'customers_growth' => $customersGrowth,
+
+            'total_products' => $totalProducts,
+            'products_growth' => 0,
+
+            'orders_completed' => $ordersCompleted,
+            'orders_pending' => $ordersPending,
+            'orders_cancelled' => $ordersCancelled,
+
+            'recent_orders' => $recentOrders,
+
+            'top_products' => $topProducts,
+        ]);
+    }
+
+    private function calculateGrowth($current, $previous)
+    {
+        if ($previous == 0) {
+            return $current > 0 ? 100 : 0;
+        }
+
+        return round(
+            (($current - $previous) / $previous) * 100,
+            1
         );
     }
-    public function show(Request $request, Order $order)
+
+    public function salesTrend(Request $request)
     {
-        if ($order->user_id !== $request->user()->id) {
-            abort(403, 'Forbidden');
-        }
+        $range = $request->get('range', '7d');
 
-        return response()->json($order->load('items.product', 'address', 'payments'));
-    }
+        $days = match ($range) {
+            '7d' => 7,
+            '30d' => 30,
+            '90d' => 90,
+            '1y' => 365,
+            default => 7,
+        };
 
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'address_id' => 'required|exists:addresses,id',
-        ]);
+        $startDate = Carbon::now()->subDays($days - 1)->startOfDay();
 
-        $user = $request->user();
-        $address = $user->addresses()->findOrFail($validated['address_id']);
-        $cart = $user->cart()->with('items.product')->first();
+        $saleStatuses = [
+            'paid',
+            'shipped',
+            'completed',
+        ];
 
-        if (!$cart || $cart->items->isEmpty()) {
-            return response()->json(['message' => 'Your cart is empty'], 422);
-        }
+        $sales = Order::query()
+            ->whereIn('status', $saleStatuses)
+            ->where('created_at', '>=', $startDate)
+            ->select(
+                DB::raw('DATE(created_at) as date'),
+                DB::raw('SUM(total) as total')
+            )
+            ->groupBy('date')
+            ->orderBy('date')
+            ->get();
 
-        foreach ($cart->items as $item) {
-            if ($item->product->stock < $item->quantity) {
-                return response()->json([
-                    'message' => "Not enough stock for {$item->product->name}",
-                ], 422);
-            }
-        }
+        $result = [];
 
-        $order = DB::transaction(function () use ($cart, $user, $address) {
-            $total = $cart->items->sum(fn($item) => $item->product->price * $item->quantity);
+        for ($i = 0; $i < $days; $i++) {
+            $date = $startDate->copy()->addDays($i);
 
-            $order = $user->orders()->create([
-                'address_id' => $address->id,
-                'status' => 'pending',
-                'total' => $total,
-            ]);
-
-            foreach ($cart->items as $item) {
-                $order->items()->create([
-                    'product_id' => $item->product_id,
-                    'product_name' => $item->product->name,
-                    'quantity' => $item->quantity,
-                    'price' => $item->product->price,
-                ]);
-
-                $item->product->decrement('stock', $item->quantity);
-            }
-
-            $cart->items()->delete();
-
-            return $order;
-        });
-
-        return response()->json($order->load('items.product', 'address'), 201);
-    }
-
-    public function adminIndex(Request $request)
-    {
-        $query = Order::with('user', 'items.product', 'address')->latest();
-
-        if ($request->has('status')) {
-            $query->where('status', $request->status);
-        }
-
-        return response()->json($query->paginate(20));
-    }
-    public function updateStatus(
-        Request $request,
-        Order $order,
-        TelegramService $telegram,
-        OrderCancellationService $orderCancellation
-    )
-    {
-        $validated = $request->validate([
-            'status' => 'required|in:pending,paid,shipped,completed,cancelled',
-        ]);
-
-        $wasAlreadyPaid = $order->status === 'paid';
-
-        if ($validated['status'] === 'cancelled' && $order->status === 'pending') {
-            if ($orderCancellation->cancelPendingOrder($order)) {
-                return response()->json(['deleted' => true]);
-            }
-        } else {
-            $order->update($validated);
-        }
-
-        if ($validated['status'] === 'paid' && !$wasAlreadyPaid) {
-            $telegram->send(
-                "✅ <b>Payment Confirmed — Order #{$order->id}</b>\n" .
-                    "Customer: {$order->user->name}\n" .
-                    "Total: \${$order->total}\n" .
-                    "Status updated to: Paid"
+            $found = $sales->firstWhere(
+                'date',
+                $date->format('Y-m-d')
             );
+
+            $result[] = [
+                'date' => $date->format('Y-m-d'),
+                'sales' => $found ? (float) $found->total : 0,
+            ];
         }
 
-        return response()->json($order);
+        return response()->json($result);
     }
 }

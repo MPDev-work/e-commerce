@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\LocationController;
@@ -22,158 +23,63 @@ Route::post('/register', [AuthController::class, 'register']);
 
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:5,1');
-Route::post(
-    '/forgot-password',
-    [PasswordResetController::class, 'sendResetLink']
-)->middleware('throttle:3,1');
 
-Route::post(
-    '/reset-password',
-    [PasswordResetController::class, 'reset']
-);
+Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])
+    ->middleware('throttle:3,1');
 
-Route::get(
-    '/categories',
-    [CategoryController::class, 'index']
-);
+Route::post('/reset-password', [PasswordResetController::class, 'reset']);
 
-Route::get(
-    '/categories/{category}',
-    [CategoryController::class, 'show']
-);
+Route::get('/categories', [CategoryController::class, 'index']);
+Route::get('/categories/{category}', [CategoryController::class, 'show']);
 
 Route::get('/locations/provinces', [LocationController::class, 'provinces']);
-Route::get('/locations/provinces/{province:code}/districts', [LocationController::class, 'districts']);
-Route::get('/locations/districts/{district:code}/communes', [LocationController::class, 'communes']);
-
-
 Route::get(
-    '/brands',
-    [BrandController::class, 'index']
+    '/locations/provinces/{province:code}/districts',
+    [LocationController::class, 'districts']
+);
+Route::get(
+    '/locations/districts/{district:code}/communes',
+    [LocationController::class, 'communes']
 );
 
-Route::get(
-    '/brands/{brand}',
-    [BrandController::class, 'show']
-);
-Route::get(
-    '/skin-types',
-    [SkinTypeController::class, 'index']
-);
-Route::get(
-    '/skin-types/{skinType}',
-    [SkinTypeController::class, 'show']
-);
-Route::get(
-    '/products',
-    [ProductController::class, 'index']
-);
+Route::get('/brands', [BrandController::class, 'index']);
+Route::get('/brands/{brand}', [BrandController::class, 'show']);
 
-Route::get(
-    '/products/{product}',
-    [ProductController::class, 'show']
-);
+Route::get('/skin-types', [SkinTypeController::class, 'index']);
+Route::get('/skin-types/{skinType}', [SkinTypeController::class, 'show']);
+
+Route::get('/products', [ProductController::class, 'index']);
+Route::get('/products/{product}', [ProductController::class, 'show']);
+
 Route::get(
     '/products/{product}/reviews',
     [ReviewController::class, 'index']
 );
+
 Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/me', [AuthController::class, 'me']);
 
-    // ------------------------------------------------------------
-    // Authentication
-    // ------------------------------------------------------------
+    Route::post('/profile/image', [ProfileController::class, 'uploadProfileImage']);
+    Route::put('/profile', [ProfileController::class, 'updateProfile']);
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
 
-    Route::post(
-        '/logout',
-        [AuthController::class, 'logout']
-    );
+    Route::apiResource('addresses', AddressController::class);
 
-    Route::get(
-        '/me',
-        [AuthController::class, 'me']
-    );
+    Route::get('/favorites', [FavoriteController::class, 'index']);
+    Route::post('/favorites', [FavoriteController::class, 'store']);
+    Route::delete('/favorites/{productId}', [FavoriteController::class, 'destroy']);
 
-    // ------------------------------------------------------------
-    // Profile
-    // ------------------------------------------------------------
+    Route::get('/cart', [CartController::class, 'index']);
+    Route::post('/cart/items', [CartController::class, 'store']);
+    Route::put('/cart/items/{itemId}', [CartController::class, 'update']);
+    Route::delete('/cart/items/{itemId}', [CartController::class, 'destroy']);
+    Route::delete('/cart', [CartController::class, 'clear']);
 
-    Route::post(
-        '/profile/image',
-        [ProfileController::class, 'uploadProfileImage']
-    );
+    Route::get('/orders', [OrderController::class, 'index']);
+    Route::get('/orders/{order}', [OrderController::class, 'show']);
+    Route::post('/orders', [OrderController::class, 'store']);
 
-    Route::put(
-        '/profile',
-        [ProfileController::class, 'updateProfile']
-    );
-
-    Route::put(
-        '/profile/password',
-        [ProfileController::class, 'updatePassword']
-    );
-
-    Route::apiResource(
-        'addresses',
-        AddressController::class
-    );
-
-    // ------------------------------------------------------------
-    // Favorites
-    // ------------------------------------------------------------
-
-    Route::get(
-        '/favorites',
-        [FavoriteController::class, 'index']
-    );
-
-    Route::post(
-        '/favorites',
-        [FavoriteController::class, 'store']
-    );
-
-    Route::delete(
-        '/favorites/{productId}',
-        [FavoriteController::class, 'destroy']
-    );
-
-    Route::get(
-        '/cart',
-        [CartController::class, 'index']
-    );
-
-    Route::post(
-        '/cart/items',
-        [CartController::class, 'store']
-    );
-
-    Route::put(
-        '/cart/items/{itemId}',
-        [CartController::class, 'update']
-    );
-
-    Route::delete(
-        '/cart/items/{itemId}',
-        [CartController::class, 'destroy']
-    );
-
-    Route::delete(
-        '/cart',
-        [CartController::class, 'clear']
-    );
-    Route::get(
-        '/orders',
-        [OrderController::class, 'index']
-    );
-
-    Route::get(
-        '/orders/{order}',
-        [OrderController::class, 'show']
-    );
-
-    Route::post(
-        '/orders',
-        [OrderController::class, 'store']
-    );
     Route::post(
         '/orders/{order}/payment',
         [PaymentController::class, 'generate']
@@ -189,100 +95,38 @@ Route::middleware('auth:sanctum')->group(function () {
         [PaymentController::class, 'cancel']
     );
 
-    Route::get(
-        '/reviewable-items',
-        [ReviewController::class, 'reviewable']
-    );
+    Route::get('/reviewable-items', [ReviewController::class, 'reviewable']);
+    Route::post('/reviews', [ReviewController::class, 'store']);
+    Route::put('/reviews/{review}', [ReviewController::class, 'update']);
+    Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
 
-    Route::post(
-        '/reviews',
-        [ReviewController::class, 'store']
-    );
-
-    Route::put(
-        '/reviews/{review}',
-        [ReviewController::class, 'update']
-    );
-
-    Route::delete(
-        '/reviews/{review}',
-        [ReviewController::class, 'destroy']
-    );
+    Route::post('/contacts', [ContactController::class, 'store']);
 });
-
 
 Route::middleware([
     'auth:sanctum',
     'admin',
 ])->group(function () {
+    Route::get('/admin/contacts', [ContactController::class, 'index']);
+    Route::get('/admin/contacts/{contact}', [ContactController::class, 'show']);
+    Route::delete('/admin/contacts/{contact}', [ContactController::class, 'destroy']);
 
+    Route::post('/categories', [CategoryController::class, 'store']);
+    Route::put('/categories/{category}', [CategoryController::class, 'update']);
+    Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
 
-    Route::post(
-        '/categories',
-        [CategoryController::class, 'store']
-    );
+    Route::post('/brands', [BrandController::class, 'store']);
+    Route::put('/brands/{brand}', [BrandController::class, 'update']);
+    Route::delete('/brands/{brand}', [BrandController::class, 'destroy']);
+    Route::post('/brands/{brand}/logo', [BrandController::class, 'uploadLogo']);
 
-    Route::put(
-        '/categories/{category}',
-        [CategoryController::class, 'update']
-    );
+    Route::post('/skin-types', [SkinTypeController::class, 'store']);
+    Route::put('/skin-types/{skinType}', [SkinTypeController::class, 'update']);
+    Route::delete('/skin-types/{skinType}', [SkinTypeController::class, 'destroy']);
 
-    Route::delete(
-        '/categories/{category}',
-        [CategoryController::class, 'destroy']
-    );
-
-    Route::post(
-        '/brands',
-        [BrandController::class, 'store']
-    );
-
-    Route::put(
-        '/brands/{brand}',
-        [BrandController::class, 'update']
-    );
-
-    Route::delete(
-        '/brands/{brand}',
-        [BrandController::class, 'destroy']
-    );
-
-    Route::post(
-        '/brands/{brand}/logo',
-        [BrandController::class, 'uploadLogo']
-    );
-
-    Route::post(
-        '/skin-types',
-        [SkinTypeController::class, 'store']
-    );
-
-    Route::put(
-        '/skin-types/{skinType}',
-        [SkinTypeController::class, 'update']
-    );
-
-    Route::delete(
-        '/skin-types/{skinType}',
-        [SkinTypeController::class, 'destroy']
-    );
-
-
-    Route::post(
-        '/products',
-        [ProductController::class, 'store']
-    );
-
-    Route::put(
-        '/products/{product}',
-        [ProductController::class, 'update']
-    );
-
-    Route::delete(
-        '/products/{product}',
-        [ProductController::class, 'destroy']
-    );
-
+    Route::post('/products', [ProductController::class, 'store']);
+    Route::put('/products/{product}', [ProductController::class, 'update']);
+    Route::delete('/products/{product}', [ProductController::class, 'destroy']);
 
     Route::post(
         '/products/{product}/images',
@@ -298,6 +142,7 @@ Route::middleware([
         '/products/{product}/images/primary',
         [ProductImageController::class, 'setPrimary']
     );
+
     Route::get(
         '/admin/dashboard/summary',
         [DashboardController::class, 'summary']
@@ -308,7 +153,6 @@ Route::middleware([
         [DashboardController::class, 'salesTrend']
     );
 
-
     Route::get(
         '/admin/orders',
         [OrderController::class, 'adminIndex']
@@ -318,10 +162,6 @@ Route::middleware([
         '/admin/orders/{order}/status',
         [OrderController::class, 'updateStatus']
     );
-
-    // ------------------------------------------------------------
-    // Admin Reviews
-    // ------------------------------------------------------------
 
     Route::get(
         '/admin/reviews',
