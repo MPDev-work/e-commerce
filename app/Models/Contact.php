@@ -8,14 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 class Contact extends Model
 {
     use HasFactory;
-    protected $fillable = [
-        'user_id',
-        'name',
-        'email',
-        'message'
-    ];
+    protected $fillable = ['user_id', 'name', 'email', 'message', 'read_at'];
 
-    public function user(){
+    public function user()
+    {
         return $this->belongsTo(User::class);
     }
 }

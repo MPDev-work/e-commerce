@@ -13,6 +13,7 @@ class Order extends Model
         'user_id',
         'address_id',
         'status',
+        'payment_method',
         'total',
         'transaction_id',
         'payment_status',

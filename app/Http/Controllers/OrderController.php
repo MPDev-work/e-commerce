@@ -2,317 +2,287 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Address;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 
-class DashboardController extends Controller
+class OrderController extends Controller
 {
-    public function summary()
+    private const ORDER_STATUSES = [
+        'pending',
+        'paid',
+        'shipped',
+        'completed',
+        'cancelled',
+    ];
+
+    private const PAYMENT_METHOD = 'khqr';
+
+    public function index(Request $request)
     {
-        $now = Carbon::now();
-
-        $saleStatuses = [
-            'paid',
-            'shipped',
-            'completed',
-        ];
-
-        /*
-        |--------------------------------------------------------------------------
-        | Sales
-        |--------------------------------------------------------------------------
-        */
-
-        $totalSales = Order::whereIn('status', $saleStatuses)
-            ->sum('total');
-
-        /*
-        |--------------------------------------------------------------------------
-        | Orders
-        |--------------------------------------------------------------------------
-        */
-
-        $totalOrders = Order::count();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Customers
-        |--------------------------------------------------------------------------
-        */
-
-        $totalCustomers = DB::table('users')
-            ->where('role', 'customer')
-            ->count();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Products
-        |--------------------------------------------------------------------------
-        */
-
-        $totalProducts = DB::table('products')->count();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Order Status Counts
-        |--------------------------------------------------------------------------
-        */
-
-        $ordersCompleted = Order::where('status', 'completed')->count();
-
-        $ordersPending = Order::where('status', 'pending')->count();
-
-        $ordersCancelled = Order::where('status', 'cancelled')->count();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Recent Orders
-        |--------------------------------------------------------------------------
-        | Uses created_at timestamp.
-        | Newest orders appear first.
-        */
-
-        $recentOrders = Order::with([
-            'user',
-            'items.product',
-        ])
-            ->latest('created_at')
-            ->limit(5)
-            ->get()
-            ->map(function ($order) {
-                $firstItem = $order->items->first();
-
-                return [
-                    'id' => $order->id,
-
-                    'customer_name' => $order->user?->name ?? 'Customer',
-
-                    'product_name' => $firstItem?->product_name
-                        ?? $firstItem?->product?->name
-                        ?? 'Multiple Products',
-
-                    'items_count' => $order->items->sum('quantity'),
-
-                    'created_at' => $order->created_at,
-
-                    'payment_method' => $order->payments->first()?->method
-                        ?? $order->payment_method
-                        ?? null,
-
-                    'total' => $order->total,
-
-                    'status' => $order->status,
-                ];
-            });
-
-        /*
-        |--------------------------------------------------------------------------
-        | Top Selling Products
-        |--------------------------------------------------------------------------
-        | Based on real order_items.
-        |
-        | Only paid, shipped and completed orders count as sales.
-        |
-        | Current period = last 30 days.
-        */
-
-        $periodStart = $now->copy()->subDays(30);
-
-        $topProducts = OrderItem::query()
+        $orders = Order::query()
+            ->where('user_id', Auth::id())
             ->with([
-                'product.images',
+                'items.product:id,name,images',
+                'payments',
+                'address',
             ])
-            ->whereHas('order', function ($query) use ($saleStatuses, $periodStart) {
-                $query
-                    ->whereIn('status', $saleStatuses)
-                    ->where('created_at', '>=', $periodStart);
-            })
-            ->select(
-                'product_id',
-                DB::raw('SUM(quantity) as total_sold'),
-                DB::raw('SUM(quantity * price) as total_revenue')
-            )
-            ->groupBy('product_id')
-            ->orderByDesc('total_sold')
-            ->limit(5)
-            ->get()
-            ->map(function ($item) {
-                $product = $item->product;
-
-                return [
-                    'id' => $product?->id ?? $item->product_id,
-
-                    'name' => $product?->name
-                        ?? 'Product',
-
-                    'image' => $product?->images?->first()?->url
-                        ?? $product?->images?->first()?->image_url
-                        ?? null,
-
-                    'sales' => (int) $item->total_sold,
-
-                    'quantity_sold' => (int) $item->total_sold,
-
-                    'revenue' => (float) $item->total_revenue,
-                ];
-            })
-            ->values();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Growth
-        |--------------------------------------------------------------------------
-        */
-
-        $currentPeriodStart = $now->copy()->subDays(30);
-        $previousPeriodStart = $now->copy()->subDays(60);
-
-        $currentSales = Order::whereIn('status', $saleStatuses)
-            ->whereBetween('created_at', [
-                $currentPeriodStart,
-                $now,
-            ])
-            ->sum('total');
-
-        $previousSales = Order::whereIn('status', $saleStatuses)
-            ->whereBetween('created_at', [
-                $previousPeriodStart,
-                $currentPeriodStart,
-            ])
-            ->sum('total');
-
-        $salesGrowth = $this->calculateGrowth(
-            $currentSales,
-            $previousSales
-        );
-
-        $currentOrders = Order::whereBetween('created_at', [
-            $currentPeriodStart,
-            $now,
-        ])->count();
-
-        $previousOrders = Order::whereBetween('created_at', [
-            $previousPeriodStart,
-            $currentPeriodStart,
-        ])->count();
-
-        $ordersGrowth = $this->calculateGrowth(
-            $currentOrders,
-            $previousOrders
-        );
-
-        $currentCustomers = DB::table('users')
-            ->where('role', 'customer')
-            ->whereBetween('created_at', [
-                $currentPeriodStart,
-                $now,
-            ])
-            ->count();
-
-        $previousCustomers = DB::table('users')
-            ->where('role', 'customer')
-            ->whereBetween('created_at', [
-                $previousPeriodStart,
-                $currentPeriodStart,
-            ])
-            ->count();
-
-        $customersGrowth = $this->calculateGrowth(
-            $currentCustomers,
-            $previousCustomers
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Response
-        |--------------------------------------------------------------------------
-        */
-
-        return response()->json([
-            'total_sales' => (float) $totalSales,
-            'sales_growth' => $salesGrowth,
-
-            'total_orders' => $totalOrders,
-            'orders_growth' => $ordersGrowth,
-
-            'total_customers' => $totalCustomers,
-            'customers_growth' => $customersGrowth,
-
-            'total_products' => $totalProducts,
-            'products_growth' => 0,
-
-            'orders_completed' => $ordersCompleted,
-            'orders_pending' => $ordersPending,
-            'orders_cancelled' => $ordersCancelled,
-
-            'recent_orders' => $recentOrders,
-
-            'top_products' => $topProducts,
-        ]);
-    }
-
-    private function calculateGrowth($current, $previous)
-    {
-        if ($previous == 0) {
-            return $current > 0 ? 100 : 0;
-        }
-
-        return round(
-            (($current - $previous) / $previous) * 100,
-            1
-        );
-    }
-
-    public function salesTrend(Request $request)
-    {
-        $range = $request->get('range', '7d');
-
-        $days = match ($range) {
-            '7d' => 7,
-            '30d' => 30,
-            '90d' => 90,
-            '1y' => 365,
-            default => 7,
-        };
-
-        $startDate = Carbon::now()->subDays($days - 1)->startOfDay();
-
-        $saleStatuses = [
-            'paid',
-            'shipped',
-            'completed',
-        ];
-
-        $sales = Order::query()
-            ->whereIn('status', $saleStatuses)
-            ->where('created_at', '>=', $startDate)
-            ->select(
-                DB::raw('DATE(created_at) as date'),
-                DB::raw('SUM(total) as total')
-            )
-            ->groupBy('date')
-            ->orderBy('date')
+            ->latest('created_at')
             ->get();
 
-        $result = [];
+        return response()->json($orders);
+    }
 
-        for ($i = 0; $i < $days; $i++) {
-            $date = $startDate->copy()->addDays($i);
-
-            $found = $sales->firstWhere(
-                'date',
-                $date->format('Y-m-d')
-            );
-
-            $result[] = [
-                'date' => $date->format('Y-m-d'),
-                'sales' => $found ? (float) $found->total : 0,
-            ];
+    public function show(Order $order)
+    {
+        if ($order->user_id !== Auth::id()) {
+            abort(403, 'This order does not belong to you.');
         }
 
-        return response()->json($result);
+        $order->load([
+            'items.product:id,name,images',
+            'payments',
+            'address',
+        ]);
+
+        return response()->json($order);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'address_id' => [
+                'required',
+                'integer',
+                'exists:addresses,id',
+            ],
+        ]);
+
+        $address = Address::query()
+            ->where('id', $validated['address_id'])
+            ->where('user_id', Auth::id())
+            ->first();
+
+        if (! $address) {
+            throw ValidationException::withMessages([
+                'address_id' => [
+                    'Address not found or does not belong to you.',
+                ],
+            ]);
+        }
+
+        $cartItems = DB::table('cart_items')
+            ->join(
+                'carts',
+                'carts.id',
+                '=',
+                'cart_items.cart_id'
+            )
+            ->join(
+                'products',
+                'products.id',
+                '=',
+                'cart_items.product_id'
+            )
+            ->where('carts.user_id', Auth::id())
+            ->select(
+                'cart_items.product_id',
+                'cart_items.quantity',
+                'products.name as product_name',
+                'products.price',
+                'products.discount',
+                'products.stock'
+            )
+            ->get();
+
+        if ($cartItems->isEmpty()) {
+            throw ValidationException::withMessages([
+                'cart' => [
+                    'Your cart is empty.',
+                ],
+            ]);
+        }
+
+        foreach ($cartItems as $item) {
+            if ($item->quantity <= 0) {
+                throw ValidationException::withMessages([
+                    'cart' => [
+                        "{$item->product_name} has an invalid quantity.",
+                    ],
+                ]);
+            }
+
+            if ($item->quantity > $item->stock) {
+                throw ValidationException::withMessages([
+                    'cart' => [
+                        "{$item->product_name} only has {$item->stock} left in stock.",
+                    ],
+                ]);
+            }
+        }
+
+        $order = DB::transaction(function () use (
+            $cartItems,
+            $address
+        ) {
+            $total = $cartItems->sum(function ($item) {
+                $price = (float) $item->price;
+                $discount = (float) $item->discount;
+
+                $unitPrice = $price - ($price * $discount / 100);
+
+                return $unitPrice * $item->quantity;
+            });
+
+            $order = Order::create([
+                'user_id' => Auth::id(),
+                'address_id' => $address->id,
+                'status' => 'pending',
+                'payment_method' => self::PAYMENT_METHOD,
+                'total' => round($total, 2),
+            ]);
+
+            foreach ($cartItems as $item) {
+                $price = (float) $item->price;
+                $discount = (float) $item->discount;
+
+                $unitPrice = $price - ($price * $discount / 100);
+
+                OrderItem::create([
+                    'order_id' => $order->id,
+                    'product_id' => $item->product_id,
+                    'product_name' => $item->product_name,
+                    'quantity' => $item->quantity,
+                    'price' => round($unitPrice, 2),
+                ]);
+
+                DB::table('products')
+                    ->where('id', $item->product_id)
+                    ->decrement(
+                        'stock',
+                        $item->quantity
+                    );
+            }
+
+            DB::table('cart_items')
+                ->whereIn('cart_id', function ($query) {
+                    $query->select('id')
+                        ->from('carts')
+                        ->where('user_id', Auth::id());
+                })
+                ->delete();
+
+            return $order;
+        });
+
+        $order->load([
+            'items.product:id,name,images',
+            'payments',
+            'address',
+        ]);
+
+        return response()->json($order, 201);
+    }
+
+    public function adminIndex(Request $request)
+    {
+        $validated = $request->validate([
+            'status' => [
+                'nullable',
+                'string',
+                'in:' . implode(',', self::ORDER_STATUSES),
+            ],
+            'search' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
+            'per_page' => [
+                'nullable',
+                'integer',
+                'min:1',
+                'max:100',
+            ],
+        ]);
+
+        $orders = Order::query()
+            ->with([
+                'user:id,name,email',
+                'address',
+                'items.product:id,name,images',
+                'payments',
+            ])
+            ->when(
+                ! empty($validated['status']),
+                function ($query) use ($validated) {
+                    $query->where(
+                        'status',
+                        $validated['status']
+                    );
+                }
+            )
+            ->when(
+                ! empty($validated['search']),
+                function ($query) use ($validated) {
+                    $search = $validated['search'];
+
+                    $query->where(function ($q) use ($search) {
+                        $q->where(
+                            'id',
+                            'like',
+                            "%{$search}%"
+                        )->orWhereHas(
+                            'user',
+                            function ($uq) use ($search) {
+                                $uq->where(
+                                    'name',
+                                    'like',
+                                    "%{$search}%"
+                                )->orWhere(
+                                    'email',
+                                    'like',
+                                    "%{$search}%"
+                                );
+                            }
+                        );
+                    });
+                }
+            )
+            ->latest('created_at')
+            ->paginate(
+                $validated['per_page'] ?? 15
+            );
+
+        return response()->json($orders);
+    }
+
+    public function updateStatus(
+        Request $request,
+        Order $order
+    ) {
+        $validated = $request->validate([
+            'status' => [
+                'required',
+                'string',
+                'in:' . implode(',', self::ORDER_STATUSES),
+            ],
+        ]);
+
+        $order->update([
+            'status' => $validated['status'],
+        ]);
+
+        $order->load([
+            'user:id,name,email',
+            'address',
+            'items.product:id,name,images',
+            'payments',
+        ]);
+
+        return response()->json($order);
     }
 }

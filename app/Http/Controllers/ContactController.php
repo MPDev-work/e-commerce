@@ -42,12 +42,16 @@ class ContactController extends Controller
 
     public function show(Contact $contact)
     {
+        if (!$contact->read_at) {
+            $contact->update(['read_at' => now()]);
+        }
+
         $contact->load('user');
 
         return response()->json($contact);
     }
 
-   
+
     public function destroy(Contact $contact)
     {
         $contact->delete();

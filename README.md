@@ -7,60 +7,124 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
-## About Laravel
+## E-commerce Backend
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Laravel API backend for the e-commerce application. It provides authentication, products, categories, carts, orders, reviews, contacts, admin tools, and KHQR payment processing through Bakong.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Requirements
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP 8.1 or newer
+- Composer
+- MySQL
+- Node.js and npm
+- A Bakong account and API token for KHQR payments
 
-## Learning Laravel
+## Installation
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+```bash
+composer install
+copy .env.example .env
+php artisan key:generate
+```
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+Create a MySQL database, then configure the database values in `.env`:
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 2000 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=laravel
+DB_USERNAME=root
+DB_PASSWORD=
+```
 
-## Laravel Sponsors
+Run the migrations and install frontend dependencies:
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
+```bash
+php artisan migrate
+npm install
+npm run build
+```
 
-### Premium Partners
+For local development, start Laravel with:
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[OP.GG](https://op.gg)**
-- **[WebReinvent](https://webreinvent.com/?utm_source=laravel&utm_medium=github&utm_campaign=patreon-sponsors)**
-- **[Lendio](https://lendio.com)**
+```bash
+php artisan serve
+```
 
-## Contributing
+The API is available under `http://127.0.0.1:8000/api` unless `APP_URL` or the server configuration is changed.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Bakong KHQR
 
-## Code of Conduct
+Set these values in `.env` to enable QR generation and payment status checks:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```env
+BAKONG_TOKEN=your_bakong_token
+BAKONG_ACCOUNT_ID=your_bakong_account_id
+BAKONG_MERCHANT_NAME="Your Store Name"
+BAKONG_MERCHANT_CITY="Phnom Penh"
+```
 
-## Security Vulnerabilities
+After changing environment values, clear the cached configuration:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan config:clear
+```
+
+The payment flow is:
+
+1. Create an order from the authenticated user's cart.
+2. Generate a KHQR payment for the pending order.
+3. Poll the payment status endpoint using the returned payment ID.
+4. When Bakong confirms the transaction, both the payment and order are marked `paid`.
+
+Important payment endpoints:
+
+```text
+POST /api/orders
+POST /api/orders/{order}/payment
+GET  /api/payments/{payment}/status
+POST /api/payments/{payment}/cancel
+```
+
+All order and payment endpoints require a Sanctum-authenticated user. The payment belongs to the order owner and cannot be accessed by another user.
+
+## Main API Areas
+
+Public endpoints include products, categories, brands, skin types, locations, registration, login, and password reset.
+
+Authenticated user endpoints include:
+
+- Profile and address management
+- Cart management
+- Favorites
+- Orders and payments
+- Product reviews
+- Contact messages
+
+Admin endpoints include product, category, brand, skin type, order, review, settings, contact, dashboard, and notification management. Admin routes require both `auth:sanctum` and the `admin` middleware.
+
+## Troubleshooting
+
+Check migration status when the application reports a missing database column:
+
+```bash
+php artisan migrate:status
+php artisan migrate
+```
+
+Clear Laravel caches after route, configuration, or environment changes:
+
+```bash
+php artisan config:clear
+php artisan route:clear
+php artisan cache:clear
+```
+
+Application errors are written to `storage/logs/laravel.log`.
+
+For a payment that remains pending after the customer pays, check the payment status endpoint response and the Laravel log. The backend must be able to update `payments.status`, `orders.status`, `orders.payment_status`, and the paid timestamps.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+This project is based on the Laravel framework and follows the project's applicable license terms.

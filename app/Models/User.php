@@ -20,6 +20,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'phone',
         'password',
         'role',
         'profile_image',
@@ -37,7 +38,8 @@ class User extends Authenticatable
     {
         return $this->hasMany(Order::class);
     }
-    public function favorites(){
+    public function favorites()
+    {
         return $this->hasMany(Favorite::class);
     }
 

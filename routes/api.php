@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AddressController;
+use App\Http\Controllers\SettingController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BrandController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
@@ -50,6 +52,7 @@ Route::get('/skin-types/{skinType}', [SkinTypeController::class, 'show']);
 
 Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{product}', [ProductController::class, 'show']);
+Route::get('/settings/store', [SettingController::class, 'publicStore']);
 
 Route::get(
     '/products/{product}/reviews',
@@ -62,6 +65,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/profile/image', [ProfileController::class, 'uploadProfileImage']);
     Route::put('/profile', [ProfileController::class, 'updateProfile']);
+    Route::delete('/profile/image', [ProfileController::class, 'removeProfileImage']);
     Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
 
     Route::apiResource('addresses', AddressController::class);
@@ -167,4 +171,11 @@ Route::middleware([
         '/admin/reviews',
         [ReviewController::class, 'adminIndex']
     );
+
+    Route::get('/admin/settings', [SettingController::class, 'index']);
+    Route::post('/admin/settings/store', [SettingController::class, 'updateStore']);
+    Route::put('/admin/settings/payment', [SettingController::class, 'updatePayment']);
+    Route::put('/admin/settings/notifications', [SettingController::class, 'updateNotifications']);
+    Route::get('/admin/notifications/counts', [NotificationController::class, 'counts']);
+    Route::post('/admin/notifications/mark-viewed/{section}', [NotificationController::class, 'markViewed']);
 });
