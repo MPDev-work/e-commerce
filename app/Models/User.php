@@ -24,7 +24,8 @@ class User extends Authenticatable
         'password',
         'role',
         'profile_image',
-        'profile_image_public_id'
+        'profile_image_public_id',
+        'email_verified_at',
     ];
     public function addresses()
     {

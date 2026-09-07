@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Google\Client as GoogleClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -109,5 +111,73 @@ class AuthController extends Controller
         ]);
 
         return response()->json(['message' => 'Password updated successfully']);
+    }
+
+    /**
+     * Log in (or register) a user via a Google ID token.
+     * Frontend sends the id_token obtained from Google Identity Services.
+     */
+    public function googleLogin(Request $request)
+    {
+        $request->validate([
+            'id_token' => 'required|string',
+        ]);
+
+        $clientId = config('services.google.client_id');
+        if (!$clientId) {
+            return response()->json([
+                'message' => 'Google Client ID is not configured on the server. Please check .env file.',
+            ], 500);
+        }
+
+        try {
+            $client = new GoogleClient(['client_id' => $clientId]);
+            $payload = $client->verifyIdToken($request->id_token);
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Failed to verify Google token: ' . $e->getMessage(),
+            ], 401);
+        }
+
+        if (!$payload) {
+            return response()->json(['message' => 'Invalid Google token'], 401);
+        }
+
+        if (empty($payload['email_verified'])) {
+            return response()->json(['message' => 'Google email is not verified'], 401);
+        }
+
+        $user = User::where('email', $payload['email'])->first();
+
+        if (!$user) {
+            $user = User::create([
+                'name' => $payload['name'] ?? $payload['email'],
+                'email' => $payload['email'],
+                'password' => Hash::make(Str::random(32)), // unusable password, Google-only login
+                'email_verified_at' => now(),
+                'profile_image' => $payload['picture'] ?? null,
+            ]);
+        } else {
+            $dirty = false;
+            if (!$user->email_verified_at) {
+                $user->email_verified_at = now();
+                $dirty = true;
+            }
+            if (!$user->profile_image && !empty($payload['picture'])) {
+                $user->profile_image = $payload['picture'];
+                $dirty = true;
+            }
+            if ($dirty) {
+                $user->save();
+            }
+        }
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'user' => $user,
+            'token' => $token,
+            'message' => 'login successfully'
+        ]);
     }
 }

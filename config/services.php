@@ -2,17 +2,6 @@
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Third Party Services
-    |--------------------------------------------------------------------------
-    |
-    | This file is for storing the credentials for third party services such
-    | as Mailgun, Postmark, AWS and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
-    |
-    */
 
     'mailgun' => [
         'domain' => env('MAILGUN_DOMAIN'),
@@ -40,5 +29,8 @@ return [
         'merchant_name' => env('BAKONG_MERCHANT_NAME'),
         'merchant_city' => env('BAKONG_MERCHANT_CITY'),
     ],
+    'google' => [
+    'client_id' => env('GOOGLE_CLIENT_ID'),
+],
 
 ];

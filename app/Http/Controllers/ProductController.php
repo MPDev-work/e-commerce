@@ -8,9 +8,6 @@ use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
-    /**
-     * Storefront listing — paginated.
-     */
     public function index(Request $request)
     {
         $query = $this->buildFilteredQuery($request);
@@ -22,10 +19,6 @@ class ProductController extends Controller
         );
     }
 
-    /**
-     * Admin listing — plain array, no pagination.
-     * Frontend (admin/Products.jsx) handles its own client-side pagination.
-     */
     public function adminIndex(Request $request)
     {
         $query = $this->buildFilteredQuery($request);
@@ -33,9 +26,6 @@ class ProductController extends Controller
         return response()->json($query->get());
     }
 
-    /**
-     * Shared filter/sort logic used by both index() and adminIndex().
-     */
     protected function buildFilteredQuery(Request $request)
     {
         $query = Product::with([
@@ -46,7 +36,6 @@ class ProductController extends Controller
             ->withAvg('reviews', 'rating')
             ->withCount('reviews');
 
-        // Text search — name or description
         if ($request->filled('search')) {
             $search = $request->search;
 
@@ -56,7 +45,6 @@ class ProductController extends Controller
             });
         }
 
-        // Filter by category
         if ($request->filled('category_id')) {
             $query->where(
                 'category_id',
@@ -83,7 +71,6 @@ class ProductController extends Controller
         if ($request->filled('skin_type_ids')) {
             $skinTypeIds = $request->skin_type_ids;
 
-            // Support ?skin_type_ids[]=1&skin_type_ids[]=2
             if (!is_array($skinTypeIds)) {
                 $skinTypeIds = explode(',', $skinTypeIds);
             }
@@ -96,7 +83,6 @@ class ProductController extends Controller
             });
         }
 
-        // Filter free delivery
         if ($request->has('free_delivery')) {
             $query->where(
                 'free_delivery',
@@ -104,17 +90,14 @@ class ProductController extends Controller
             );
         }
 
-        // Filter products with discount
         if ($request->boolean('has_discount')) {
             $query->where('discount', '>', 0);
         }
 
-        // Filter products that have at least one review
         if ($request->boolean('has_rating')) {
             $query->whereHas('reviews');
         }
 
-        // Price range
         if ($request->filled('min_price')) {
             $query->where(
                 'price',
@@ -131,7 +114,6 @@ class ProductController extends Controller
             );
         }
 
-        // Sorting
         switch ($request->get('sort')) {
             case 'price_asc':
                 $query->orderBy('price', 'asc');
@@ -193,27 +175,21 @@ class ProductController extends Controller
 
             'price' => 'required|numeric|min:0',
 
-            // Discount percentage: 0 - 100
             'discount' => 'nullable|numeric|min:0|max:100',
 
-            // true / false
             'free_delivery' => 'nullable|boolean',
 
             'stock' => 'required|integer|min:0',
 
-            // Multiple skin types
             'skin_type_ids' => 'nullable|array',
             'skin_type_ids.*' => 'exists:skin_types,id',
         ]);
 
-        // Get skin type IDs before creating product
         $skinTypeIds =
             $validated['skin_type_ids'] ?? [];
 
-        // Remove because skin_type_ids is not a products column
         unset($validated['skin_type_ids']);
 
-        // Set defaults
         $validated['discount'] =
             $validated['discount'] ?? 0;
 
@@ -228,12 +204,10 @@ class ProductController extends Controller
                 . Str::random(6),
         ]);
 
-        // Attach skin types
         $product->skinTypes()->sync(
             $skinTypeIds
         );
 
-        // Return product with relationships
         $product->load([
             'category',
             'brand',
@@ -260,27 +234,21 @@ class ProductController extends Controller
 
             'price' => 'required|numeric|min:0',
 
-            // Discount percentage
             'discount' => 'nullable|numeric|min:0|max:100',
 
-            // true / false
             'free_delivery' => 'nullable|boolean',
 
             'stock' => 'required|integer|min:0',
 
-            // Multiple skin types
             'skin_type_ids' => 'nullable|array',
             'skin_type_ids.*' => 'exists:skin_types,id',
         ]);
 
-        // Get skin types
         $skinTypeIds =
             $validated['skin_type_ids'] ?? [];
 
-        // Remove pivot data
         unset($validated['skin_type_ids']);
 
-        // Defaults
         $validated['discount'] =
             $validated['discount'] ?? 0;
 
@@ -289,7 +257,6 @@ class ProductController extends Controller
 
         $product->update($validated);
 
-        // Update skin type relationships
         $product->skinTypes()->sync(
             $skinTypeIds
         );
