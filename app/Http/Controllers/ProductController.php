@@ -137,6 +137,11 @@ class ProductController extends Controller
                 $query->oldest();
                 break;
 
+            case 'latest_updated':
+            case 'updated':
+                $query->latest('updated_at');
+                break;
+
             default:
                 $query->latest();
                 break;
