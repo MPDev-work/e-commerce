@@ -128,6 +128,8 @@ Route::middleware([
     Route::put('/skin-types/{skinType}', [SkinTypeController::class, 'update']);
     Route::delete('/skin-types/{skinType}', [SkinTypeController::class, 'destroy']);
 
+    Route::get('/admin/products', [ProductController::class, 'adminIndex']);
+
     Route::post('/products', [ProductController::class, 'store']);
     Route::put('/products/{product}', [ProductController::class, 'update']);
     Route::delete('/products/{product}', [ProductController::class, 'destroy']);

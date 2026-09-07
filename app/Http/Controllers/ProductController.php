@@ -8,7 +8,35 @@ use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
+    /**
+     * Storefront listing — paginated.
+     */
     public function index(Request $request)
+    {
+        $query = $this->buildFilteredQuery($request);
+
+        return response()->json(
+            $query
+                ->paginate(12)
+                ->withQueryString()
+        );
+    }
+
+    /**
+     * Admin listing — plain array, no pagination.
+     * Frontend (admin/Products.jsx) handles its own client-side pagination.
+     */
+    public function adminIndex(Request $request)
+    {
+        $query = $this->buildFilteredQuery($request);
+
+        return response()->json($query->get());
+    }
+
+    /**
+     * Shared filter/sort logic used by both index() and adminIndex().
+     */
+    protected function buildFilteredQuery(Request $request)
     {
         $query = Product::with([
             'category',
@@ -51,7 +79,7 @@ class ProductController extends Controller
                 );
             });
         }
-    
+
         if ($request->filled('skin_type_ids')) {
             $skinTypeIds = $request->skin_type_ids;
 
@@ -127,11 +155,7 @@ class ProductController extends Controller
                 break;
         }
 
-        return response()->json(
-            $query
-                ->paginate(12)
-                ->withQueryString()
-        );
+        return $query;
     }
 
     public function show(Product $product)
