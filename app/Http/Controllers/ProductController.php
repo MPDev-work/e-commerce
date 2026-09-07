@@ -109,6 +109,11 @@ class ProductController extends Controller
             $query->where('discount', '>', 0);
         }
 
+        // Filter products that have at least one review
+        if ($request->boolean('has_rating')) {
+            $query->whereHas('reviews');
+        }
+
         // Price range
         if ($request->filled('min_price')) {
             $query->where(
