@@ -29,9 +29,9 @@ class ProductController extends Controller
     protected function buildFilteredQuery(Request $request)
     {
         $query = Product::with([
-            'category',
-            'brand',
-            'skinTypes',
+            'category:id,name,slug',
+            'brand:id,name,slug',
+            'skinTypes:id,name',
         ])
             ->withAvg('reviews', 'rating')
             ->withCount('reviews');
@@ -153,18 +153,19 @@ class ProductController extends Controller
     public function show(Product $product)
     {
         $product->load([
-            'category',
-            'brand',
-            'skinTypes',
-        ]);
+            'category:id,name,slug',
+            'brand:id,name,slug',
+            'skinTypes:id,name',
+        ])
+            ->loadAvg('reviews', 'rating')
+            ->loadCount('reviews');
 
         $product->reviews_avg_rating = round(
-            $product->reviews()->avg('rating') ?? 0,
+            $product->reviews_avg_rating ?? 0,
             1
         );
 
-        $product->reviews_count =
-            $product->reviews()->count();
+        $product->reviews_count = (int) ($product->reviews_count ?? 0);
 
         return response()->json($product);
     }

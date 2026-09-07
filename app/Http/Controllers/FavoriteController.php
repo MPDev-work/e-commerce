@@ -10,7 +10,7 @@ class FavoriteController extends Controller
     {
         $favorites = $request->user()
             ->favorites()
-            ->with('product')
+            ->with('product:id,name,slug,price,discount,free_delivery,stock,images')
             ->latest()
             ->get();
 

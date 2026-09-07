@@ -14,9 +14,10 @@ class CartController extends Controller
 
         if (!$cart) {
             $cart = $request->user()->cart()->create();
+            $cart->setRelation('items', collect());
         }
 
-        return response()->json($cart->load('items.product'));
+        return response()->json($cart);
     }
 
     public function store(Request $request)
