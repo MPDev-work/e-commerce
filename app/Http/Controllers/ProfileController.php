@@ -16,7 +16,7 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
-        // Delete old Cloudinary image if one exists
+
         if ($user->profile_image_public_id) {
             cloudinary()->destroy($user->profile_image_public_id);
         }
@@ -35,10 +35,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    /**
-     * Remove the authenticated user's profile image.
-     * Deletes the Cloudinary asset (if any) and clears both columns.
-     */
+
     public function removeProfileImage(Request $request)
     {
         $user = $request->user();
@@ -57,9 +54,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    /**
-     * Update the authenticated user's name, email, and phone.
-     */
+
     public function updateProfile(Request $request)
     {
         $user = $request->user();
@@ -75,10 +70,7 @@ class ProfileController extends Controller
         return response()->json($user->fresh());
     }
 
-    /**
-     * Update the authenticated user's password.
-     * Requires the current password to be re-entered.
-     */
+
     public function updatePassword(Request $request)
     {
         $validated = $request->validate([

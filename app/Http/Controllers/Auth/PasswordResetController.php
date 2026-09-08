@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 
 class PasswordResetController extends Controller
 {
-    // Step 1: user requests a reset link
+
     public function sendResetLink(Request $request)
     {
         $request->validate(['email' => 'required|email']);
@@ -22,11 +22,11 @@ class PasswordResetController extends Controller
             return response()->json(['message' => 'Password reset link sent to your email.']);
         }
 
-        // Don't reveal whether the email exists — same message either way
+
         return response()->json(['message' => 'If that email exists, a reset link has been sent.']);
     }
 
-    // Step 2: user submits new password using the token from the email link
+
     public function reset(Request $request)
     {
         $validated = $request->validate([

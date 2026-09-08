@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 
 class ReviewController extends Controller
 {
-    // Public — list reviews for a specific product
+
     public function index(Request $request, $productId)
     {
         return response()->json(
@@ -19,7 +19,7 @@ class ReviewController extends Controller
         );
     }
 
-    // Admin — view ALL reviews across the store, paginated
+
     public function adminIndex(Request $request)
     {
         $query = Review::with(['user:id,name', 'product:id,name'])->latest();
@@ -31,7 +31,7 @@ class ReviewController extends Controller
         return response()->json($query->paginate(15));
     }
 
-    // Logged-in user — submit a review for something they purchased
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -73,7 +73,7 @@ class ReviewController extends Controller
         return response()->json($review, 201);
     }
 
-    // Logged-in user — update their own review
+
     public function update(Request $request, Review $review)
     {
         if ($review->user_id !== $request->user()->id) {
@@ -91,7 +91,7 @@ class ReviewController extends Controller
         return response()->json($review);
     }
 
-    // Logged-in user OR admin — delete a review
+
     public function destroy(Request $request, Review $review)
     {
         if ($review->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
@@ -103,7 +103,7 @@ class ReviewController extends Controller
         return response()->json(['message' => 'Review deleted']);
     }
 
-    // Logged-in user — list their purchased items eligible for review
+
     public function reviewable(Request $request)
     {
         $items = OrderItem::whereHas('order', function ($q) use ($request) {

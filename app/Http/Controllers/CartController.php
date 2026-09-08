@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 
 class CartController extends Controller
 {
-    // Get the logged-in user's cart with items + product details
+
     public function index(Request $request)
     {
         $cart = $request->user()->cart()->with('items.product')->first();
@@ -46,7 +46,6 @@ class CartController extends Controller
         return response()->json($cart->load('items.product'), 201);
     }
 
-    // Update quantity of a specific cart item
     public function update(Request $request, $itemId)
     {
         $validated = $request->validate([
@@ -56,7 +55,7 @@ class CartController extends Controller
         $cart = $request->user()->cart;
         $item = $cart->items()->findOrFail($itemId);
 
-        if ($item->product->stock < $validated['quantity']) {
+        if ($item->product->stock < $validated['qantity']) {
             return response()->json(['message' => 'Not enough stock available'], 422);
         }
 
@@ -65,7 +64,7 @@ class CartController extends Controller
         return response()->json($cart->load('items.product'));
     }
 
-    // Remove one item from the cart
+
     public function destroy(Request $request, $itemId)
     {
         $cart = $request->user()->cart;
@@ -74,7 +73,7 @@ class CartController extends Controller
         return response()->json($cart->load('items.product'));
     }
 
-    // Clear the entire cart (useful after checkout)
+
     public function clear(Request $request)
     {
         $cart = $request->user()->cart;
