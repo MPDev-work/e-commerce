@@ -238,7 +238,7 @@ class PaymentController extends Controller
                     }
 
                     if ($lockedPayment->status === 'paid') {
-                        return true;
+                        return false;
                     }
 
                     if ($lockedPayment->status !== 'pending') {
@@ -261,11 +261,8 @@ class PaymentController extends Controller
 
                 if ($paid) {
                     try {
-                        $telegram->send(
-                            "✅ <b>Payment Received (KHQR)</b>\n" .
-                                "Order #{$payment->order_id}\n" .
-                                "Amount: \${$payment->amount}"
-                        );
+                        $order = Order::with(['items', 'address', 'user'])->find($payment->order_id) ?? $payment->order;
+                        $telegram->sendOrderPaid($order, $payment);
                     } catch (Throwable $telegramError) {
                         Log::warning(
                             'Telegram payment notification failed',

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\TelegramService;
 use Cloudinary\Cloudinary;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -94,5 +95,42 @@ class SettingController extends Controller
         }
 
         return response()->json(['data' => Setting::putGroup('notifications', $validator->validated())]);
+    }
+
+    public function testTelegram(Request $request, TelegramService $telegram)
+    {
+        $validator = Validator::make($request->all(), [
+            'telegram_bot_token' => 'nullable|string|max:255',
+            'telegram_chat_id' => 'nullable|string|max:100',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        $token = $request->input('telegram_bot_token') ?: $telegram->getBotToken();
+        $chatId = $request->input('telegram_chat_id') ?: $telegram->getChatId();
+
+        if (!$token || !$chatId) {
+            return response()->json([
+                'message' => 'Please provide both Telegram bot token and chat ID to test.',
+            ], 422);
+        }
+
+        $result = $telegram->sendRaw(
+            "🔔 <b>Telegram Notification Test</b>\n\nYour Telegram bot configuration is working successfully!",
+            $token,
+            $chatId
+        );
+
+        if (!$result['ok']) {
+            return response()->json([
+                'message' => 'Telegram test failed: ' . ($result['error'] ?? 'Unknown error'),
+            ], 400);
+        }
+
+        return response()->json([
+            'message' => 'Test notification sent to Telegram successfully!',
+        ]);
     }
 }

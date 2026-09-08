@@ -181,6 +181,7 @@ Route::middleware([
     Route::post('/admin/settings/store', [SettingController::class, 'updateStore']);
     Route::put('/admin/settings/payment', [SettingController::class, 'updatePayment']);
     Route::put('/admin/settings/notifications', [SettingController::class, 'updateNotifications']);
+    Route::post('/admin/settings/notifications/test-telegram', [SettingController::class, 'testTelegram']);
     Route::get('/admin/notifications/counts', [NotificationController::class, 'counts']);
     Route::post('/admin/notifications/mark-viewed/{section}', [NotificationController::class, 'markViewed']);
 });
